@@ -1,0 +1,63 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Type10 OS <noreply@type10.org>
+Date: Thu, 1 Jan 2026 12:00:00 +0000
+Subject: [PATCH] Keep the in-call dialpad below the on-hold banner
+
+On screens shorter than 650dp the in-call dialpad starts at the top of
+the screen. With a second call the on-hold banner is drawn over that
+place and hides the button that closes the dialpad. The dialpad also
+covers the merge, swap and other call buttons.
+
+Move the dialpad down by the height of the banner while one is shown.
+Taller screens place it below the contact information and are unchanged.
+---
+ .../incallui/incall/impl/InCallFragment.java  | 26 +++++++++++++++++++
+ 1 file changed, 26 insertions(+)
+
+diff --git a/java/com/android/incallui/incall/impl/InCallFragment.java b/java/com/android/incallui/incall/impl/InCallFragment.java
+index ed194f4..3ff7968 100644
+--- a/java/com/android/incallui/incall/impl/InCallFragment.java
++++ b/java/com/android/incallui/incall/impl/InCallFragment.java
+@@ -39,6 +39,7 @@ import android.view.Window;
+ import android.view.WindowInsets;
+ import android.view.accessibility.AccessibilityEvent;
+ import android.widget.ImageView;
++import android.widget.RelativeLayout;
+ import android.widget.Toast;
+ 
+ import androidx.activity.result.ActivityResultLauncher;
+@@ -228,9 +229,34 @@ public class InCallFragment extends Fragment
+           @Override
+           public void onViewDetachedFromWindow(View v) {}
+         });
++    view.addOnLayoutChangeListener(
++        (v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) ->
++            keepDialpadBelowOnHoldBanner(v));
+     return view;
+   }
+ 
++  /**
++   * On short screens the dialpad starts at the top of the screen, where the on-hold banner would
++   * cover the button that closes it. Move it down by the height of the banner. On taller screens
++   * the dialpad is below the contact information and does not reach the banner.
++   */
++  private static void keepDialpadBelowOnHoldBanner(View view) {
++    View dialpadContainer = view.findViewById(R.id.incall_dialpad_container);
++    RelativeLayout.LayoutParams params =
++        (RelativeLayout.LayoutParams) dialpadContainer.getLayoutParams();
++    if (params.getRule(RelativeLayout.ALIGN_PARENT_TOP) != RelativeLayout.TRUE) {
++      return;
++    }
++    // Both the banner and the container of the dialpad include the status bar.
++    int statusBarHeight = view.findViewById(R.id.incall_ui_container).getPaddingTop();
++    int bannerHeight = view.findViewById(R.id.incall_on_hold_banner).getHeight();
++    int topPadding = Math.max(0, bannerHeight - statusBarHeight);
++    if (topPadding != dialpadContainer.getPaddingTop()) {
++      // Layout is in progress, so request the next one after it.
++      dialpadContainer.post(() -> dialpadContainer.setPadding(0, topPadding, 0, 0));
++    }
++  }
++
+   @Override
+   public void onResume() {
+     super.onResume();

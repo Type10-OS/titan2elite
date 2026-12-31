@@ -1,0 +1,4 @@
+set_prop(shell, t2e_prop)
+
+# For debugging.
+get_prop(shell, t2e_state_prop)

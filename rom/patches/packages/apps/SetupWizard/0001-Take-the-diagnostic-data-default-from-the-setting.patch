@@ -1,0 +1,33 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Type10 OS <noreply@type10.org>
+Date: Thu, 1 Jan 2026 12:00:00 +0000
+Subject: [PATCH] Take the diagnostic data default from the setting
+
+The switch always started out on, whatever stats_collection said, and
+finishing the wizard then stored 1. Start from the current value, so that
+a build can make the statistics opt-in.
+---
+ .../setupwizard/settings/LineageSettingsActivity.kt    | 10 +++++++++-
+ 1 file changed, 9 insertions(+), 1 deletion(-)
+
+diff --git a/app/src/main/java/org/lineageos/setupwizard/settings/LineageSettingsActivity.kt b/app/src/main/java/org/lineageos/setupwizard/settings/LineageSettingsActivity.kt
+index 7e68e96..52b8171 100644
+--- a/app/src/main/java/org/lineageos/setupwizard/settings/LineageSettingsActivity.kt
++++ b/app/src/main/java/org/lineageos/setupwizard/settings/LineageSettingsActivity.kt
+@@ -73,7 +73,15 @@ class LineageSettingsActivity : BaseSetupWizardActivity() {
+     private fun updateMetricsOption() {
+         val myPageBundle = SetupWizardApp.settingsBundle
+         val metricsChecked =
+-            !myPageBundle.containsKey(KEY_SEND_METRICS) || myPageBundle.getBoolean(KEY_SEND_METRICS)
++            if (myPageBundle.containsKey(KEY_SEND_METRICS)) {
++                myPageBundle.getBoolean(KEY_SEND_METRICS)
++            } else {
++                LineageSettings.Secure.getInt(
++                    contentResolver,
++                    LineageSettings.Secure.STATS_COLLECTION,
++                    0,
++                ) != 0
++            }
+         metricsItem.isChecked = metricsChecked
+         myPageBundle.putBoolean(KEY_SEND_METRICS, metricsChecked)
+     }

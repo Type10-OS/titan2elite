@@ -1,0 +1,96 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Type10 OS <noreply@type10.org>
+Date: Thu, 1 Jan 2026 12:00:00 +0000
+Subject: [PATCH] Add a switch for the vibration of navigation gestures
+
+Show NAVIGATION_GESTURE_VIBRATION_ENABLED below "Touch feedback" on the
+vibration and haptics page. It has no effect while touch feedback is off, so it
+is disabled then.
+---
+diff --git a/res/values/cm_strings.xml b/res/values/cm_strings.xml
+index 0657513..a4c5fb9 100644
+--- a/res/values/cm_strings.xml
++++ b/res/values/cm_strings.xml
+@@ -37,6 +37,10 @@
+     <string name="berry_black_theme_purpose" translatable="false">Whether the pure dark theme is enabled</string>
+     <string name="berry_black_theme_summary">Pure black background for dark theme</string>
+ 
++    <!-- Vibration and haptics: vibration for navigation gestures -->
++    <string name="navigation_gesture_vibration_title">Navigation gesture vibration</string>
++    <string name="navigation_gesture_vibration_summary">Vibrate on back, recent apps and all apps gestures</string>
++
+     <!-- Vibration and haptics: vibration of the lock screen for fingerprints -->
+     <string name="fingerprint_unlock_vibration_title">Fingerprint unlock vibration</string>
+     <string name="fingerprint_unlock_vibration_summary">Vibrate when a fingerprint is accepted or rejected</string>
+diff --git a/res/xml/accessibility_vibration_settings.xml b/res/xml/accessibility_vibration_settings.xml
+index df96523..7308993 100644
+--- a/res/xml/accessibility_vibration_settings.xml
++++ b/res/xml/accessibility_vibration_settings.xml
+@@ -74,6 +74,14 @@
+             app:keywords="@string/keywords_touch_vibration"
+             app:controller="com.android.settings.accessibility.HapticFeedbackTogglePreferenceController" />
+ 
++        <SwitchPreferenceCompat
++            android:key="toggle_navigation_gesture_vibration"
++            android:title="@string/navigation_gesture_vibration_title"
++            android:summary="@string/navigation_gesture_vibration_summary"
++            android:dependency="toggle_haptic_feedback_intensity"
++            app:keywords="@string/keywords_touch_vibration"
++            app:controller="com.android.settings.accessibility.NavigationGestureVibrationPreferenceController"/>
++
+         <SwitchPreferenceCompat
+             android:key="toggle_media_vibration_intensity"
+             android:title="@string/accessibility_media_vibration_title"
+diff --git a/src/com/android/settings/accessibility/NavigationGestureVibrationPreferenceController.java b/src/com/android/settings/accessibility/NavigationGestureVibrationPreferenceController.java
+new file mode 100644
+index 0000000..6f3f8e0
+--- /dev/null
++++ b/src/com/android/settings/accessibility/NavigationGestureVibrationPreferenceController.java
+@@ -0,0 +1,47 @@
++/*
++ * SPDX-FileCopyrightText: The Type10 OS authors
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.settings.accessibility;
++
++import static android.provider.Settings.Secure.NAVIGATION_GESTURE_VIBRATION_ENABLED;
++
++import static com.android.settings.accessibility.AccessibilityUtil.State.OFF;
++import static com.android.settings.accessibility.AccessibilityUtil.State.ON;
++
++import android.content.Context;
++import android.provider.Settings;
++
++import com.android.settings.R;
++import com.android.settings.core.TogglePreferenceController;
++
++/** Preference controller for the vibration of navigation gestures. */
++public class NavigationGestureVibrationPreferenceController extends TogglePreferenceController {
++
++    public NavigationGestureVibrationPreferenceController(Context context, String preferenceKey) {
++        super(context, preferenceKey);
++    }
++
++    @Override
++    public int getAvailabilityStatus() {
++        return AVAILABLE;
++    }
++
++    @Override
++    public boolean isChecked() {
++        return Settings.Secure.getInt(mContext.getContentResolver(),
++                NAVIGATION_GESTURE_VIBRATION_ENABLED, ON) == ON;
++    }
++
++    @Override
++    public boolean setChecked(boolean isChecked) {
++        return Settings.Secure.putInt(mContext.getContentResolver(),
++                NAVIGATION_GESTURE_VIBRATION_ENABLED, isChecked ? ON : OFF);
++    }
++
++    @Override
++    public int getSliceHighlightMenuRes() {
++        return R.string.menu_key_accessibility;
++    }
++}

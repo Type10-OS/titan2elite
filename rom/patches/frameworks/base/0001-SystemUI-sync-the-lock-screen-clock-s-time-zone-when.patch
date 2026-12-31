@@ -1,0 +1,53 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Type10 OS <noreply@type10.org>
+Date: Thu, 1 Jan 2026 12:00:00 +0000
+Subject: [PATCH] SystemUI: sync the lock screen clock's time zone when it is
+ shown
+
+The lock screen clock takes the default time zone when it is created and
+afterwards only changes it on KeyguardUpdateMonitor's onTimeZoneChanged.
+That event is not replayed to callbacks registered later. If the zone
+changes while SystemUI is starting, the clock can miss it and keep the
+old zone until SystemUI restarts.
+
+Pass the current default zone to the clock whenever the keyguard becomes
+visible. The status bar clock already does the same when it is attached.
+---
+ .../src/com/android/keyguard/ClockEventController.kt   |  2 ++
+ .../com/android/keyguard/ClockEventControllerTest.kt   | 10 ++++++++++
+ 2 files changed, 12 insertions(+)
+
+diff --git a/packages/SystemUI/src/com/android/keyguard/ClockEventController.kt b/packages/SystemUI/src/com/android/keyguard/ClockEventController.kt
+index 5473ead..d0edd03 100644
+--- a/packages/SystemUI/src/com/android/keyguard/ClockEventController.kt
++++ b/packages/SystemUI/src/com/android/keyguard/ClockEventController.kt
+@@ -372,6 +372,8 @@ constructor(
+                 isKeyguardVisible = visible
+ 
+                 if (visible) {
++                    // The zone may have changed while the time zone callback wasn't registered.
++                    clock?.run { events.onTimeZoneChanged(IcuTimeZone.getDefault()) }
+                     refreshTime()
+                 }
+ 
+diff --git a/packages/SystemUI/tests/src/com/android/keyguard/ClockEventControllerTest.kt b/packages/SystemUI/tests/src/com/android/keyguard/ClockEventControllerTest.kt
+index 535df75..0886af5 100644
+--- a/packages/SystemUI/tests/src/com/android/keyguard/ClockEventControllerTest.kt
++++ b/packages/SystemUI/tests/src/com/android/keyguard/ClockEventControllerTest.kt
+@@ -323,6 +323,16 @@ class ClockEventControllerTest : SysuiTestCase() {
+             verify(events).onTimeZoneChanged(IcuTimeZone.getTimeZone("GMT"))
+         }
+ 
++    @Test
++    fun keyguardCallback_visible_clockGetsCurrentTimeZone() =
++        runBlocking(IMMEDIATE) {
++            val captor = argumentCaptor<KeyguardUpdateMonitorCallback>()
++            verify(keyguardUpdateMonitor).registerCallback(captor.capture())
++            captor.firstValue.onKeyguardVisibilityChanged(true)
++
++            verify(events).onTimeZoneChanged(IcuTimeZone.getDefault())
++        }
++
+     @Test
+     fun keyguardCallback_userSwitched_clockNotified() =
+         runBlocking(IMMEDIATE) {

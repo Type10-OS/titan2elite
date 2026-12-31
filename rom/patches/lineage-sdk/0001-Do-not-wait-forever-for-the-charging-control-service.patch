@@ -1,0 +1,93 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Type10 OS <noreply@type10.org>
+Date: Thu, 1 Jan 2026 12:00:00 +0000
+Subject: [PATCH] Do not wait forever for the charging control service
+
+The system server waits without a limit for a declared service. If it does
+not start, the phone does not boot. Give up after five seconds; the page
+is then hidden. Also survive a service that dies while it is asked for its
+modes, which left no provider and crashed the system server.
+---
+ .../health/ChargingControlController.java     | 35 +++++++++++++++----
+ 1 file changed, 28 insertions(+), 7 deletions(-)
+
+diff --git a/lineage/lib/main/java/org/lineageos/platform/internal/health/ChargingControlController.java b/lineage/lib/main/java/org/lineageos/platform/internal/health/ChargingControlController.java
+index b6a99ef..c702978 100644
+--- a/lineage/lib/main/java/org/lineageos/platform/internal/health/ChargingControlController.java
++++ b/lineage/lib/main/java/org/lineageos/platform/internal/health/ChargingControlController.java
+@@ -22,8 +22,10 @@ import android.content.IntentFilter;
+ import android.net.Uri;
+ import android.os.BatteryManager;
+ import android.os.Handler;
++import android.os.IBinder;
+ import android.os.RemoteException;
+ import android.os.ServiceManager;
++import android.os.SystemClock;
+ import android.text.format.DateUtils;
+ import android.util.Log;
+ 
+@@ -82,8 +84,7 @@ public class ChargingControlController extends LineageHealthFeature {
+ 
+         mContentResolver = mContext.getContentResolver();
+         mChargingControl = IChargingControl.Stub.asInterface(
+-                ServiceManager.waitForDeclaredService(
+-                        IChargingControl.DESCRIPTOR + "/default"));
++                getDeclaredService(IChargingControl.DESCRIPTOR + "/default"));
+ 
+         if (mChargingControl == null) {
+             Log.i(TAG, "Lineage Health HAL not found");
+@@ -122,9 +123,29 @@ public class ChargingControlController extends LineageHealthFeature {
+         }
+     }
+ 
++    /**
++     * Like ServiceManager.waitForDeclaredService(), but gives up after five seconds. Without a
++     * limit, a service that does not start would keep the system from booting.
++     */
++    private static IBinder getDeclaredService(String name) {
++        if (!ServiceManager.isDeclared(name)) {
++            return null;
++        }
++        for (int i = 0; i < 50; i++) {
++            IBinder service = ServiceManager.checkService(name);
++            if (service != null) {
++                return service;
++            }
++            SystemClock.sleep(100);
++        }
++        Log.e(TAG, name + " is declared but did not start");
++        return null;
++    }
++
+     @Override
+     public boolean isSupported() {
+-        return mChargingControl != null;
++        // No provider if the service died while it was asked for its modes
++        return mCurrentProvider != null;
+     }
+ 
+     public boolean isEnabled() {
+@@ -148,11 +169,11 @@ public class ChargingControlController extends LineageHealthFeature {
+             return false;
+         }
+ 
+-        mCurrentProvider = getProviderForMode(mode);
+-
+-        if (mCurrentProvider == null) {
++        ChargingControlProvider provider = getProviderForMode(mode);
++        if (provider == null) {
+             return false;
+         }
++        mCurrentProvider = provider;
+ 
+         putInt(LineageSettings.System.CHARGING_CONTROL_MODE, mode);
+         return true;
+@@ -274,7 +295,7 @@ public class ChargingControlController extends LineageHealthFeature {
+ 
+     @Override
+     public void onStart() {
+-        if (mChargingControl == null) {
++        if (!isSupported()) {
+             return;
+         }
+ 

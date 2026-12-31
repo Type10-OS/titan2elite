@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Type10 OS <noreply@type10.org>
+Date: Thu, 1 Jan 2026 12:00:00 +0000
+Subject: [PATCH] Take the navigation hint default from the setting
+
+The switch always started out off, so passing the navigation page set
+navigation_bar_hint to 1 and undid a build's default of 0. Start from the
+current value. Without one, the hint stays visible as before.
+---
+ .../setupwizard/settings/NavigationSettingsActivity.kt     | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/app/src/main/java/org/lineageos/setupwizard/settings/NavigationSettingsActivity.kt b/app/src/main/java/org/lineageos/setupwizard/settings/NavigationSettingsActivity.kt
+index d106643..fc8d4da 100644
+--- a/app/src/main/java/org/lineageos/setupwizard/settings/NavigationSettingsActivity.kt
++++ b/app/src/main/java/org/lineageos/setupwizard/settings/NavigationSettingsActivity.kt
+@@ -50,6 +50,13 @@ class NavigationSettingsActivity : BaseSetupWizardActivity() {
+         val navigationIllustration = findViewById<LottieAnimationView>(R.id.navigation_illustration)
+         hideGesturalHint = findViewById(R.id.hide_navigation_hint)
+         hideGesturalHintCard = findViewById(R.id.hide_navigation_hint_card)
++        hideGesturalHint.isChecked =
++            LineageSettings.System.getIntForUser(
++                contentResolver,
++                LineageSettings.System.NAVIGATION_BAR_HINT,
++                1,
++                UserHandle.USER_CURRENT,
++            ) == 0
+ 
+         modeGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
+             if (!isChecked) {

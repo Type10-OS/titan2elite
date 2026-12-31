@@ -1,0 +1,9 @@
+soong_namespace {
+}
+
+runtime_resource_overlay {
+    name: "Titan2EliteTetheringOverlay",
+    manifest: "overlay/tethering/AndroidManifest.xml",
+    resource_dirs: ["overlay/tethering/res"],
+    certificate: "platform",
+}

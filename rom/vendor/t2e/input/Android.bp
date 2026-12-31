@@ -1,0 +1,46 @@
+// EventHub looks in /product/usr first (frameworks/native
+// libs/input/InputDevice.cpp), so the files need not live in /system/usr.
+prebuilt_usr_keylayout {
+    name: "TitanKey.kl",
+    src: "TitanKey.kl",
+    product_specific: true,
+}
+
+prebuilt_usr_keychars {
+    name: "TitanKey.kcm",
+    src: "TitanKey.kcm",
+    product_specific: true,
+}
+
+prebuilt_usr_idc {
+    name: "TitanKey.idc",
+    src: "TitanKey.idc",
+    product_specific: true,
+}
+
+// Power key and programmable key. EventHub finds this file by the device name.
+prebuilt_usr_keylayout {
+    name: "mtk-pmic-keys.kl",
+    src: "mtk-pmic-keys.kl",
+    product_specific: true,
+}
+
+// Display touchscreen.
+prebuilt_usr_idc {
+    name: "fts_ts.idc",
+    src: "fts_ts.idc",
+    product_specific: true,
+}
+
+// InputManagerService reads this from /system/etc and /vendor/etc only.
+prebuilt_etc {
+    name: "excluded-input-devices.xml",
+    src: "excluded-input-devices.xml",
+}
+
+prebuilt_etc {
+    name: "t2e-tap-to-wake.rc",
+    src: "t2e-tap-to-wake.rc",
+    sub_dir: "init",
+    system_ext_specific: true,
+}

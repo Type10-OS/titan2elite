@@ -1,0 +1,21 @@
+// Open replacement for /vendor/bin/hw/android.hardware.vibrator-service.mediatek.
+// V2 of the interface, as the vendor's manifest declares it.
+cc_binary {
+    name: "t2e-vibrator",
+    srcs: [
+        "Vibrator.cpp",
+        "main.cpp",
+    ],
+    init_rc: ["t2e-vibrator.rc"],
+    system_ext_specific: true,
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    ],
+    shared_libs: [
+        "libbinder_ndk",
+        "liblog",
+    ],
+    static_libs: ["android.hardware.vibrator-V2-ndk"],
+}

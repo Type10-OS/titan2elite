@@ -1,0 +1,88 @@
+// Static overlays; all install to /product/overlay, the default for RROs.
+runtime_resource_overlay {
+    name: "T2eFrameworkOverlay",
+    manifest: "framework/AndroidManifest.xml",
+    resource_dirs: ["framework/res"],
+    certificate: "platform",
+}
+
+// First-boot settings. SimpleSettingsConfig (LineageOS) applies the
+// configs_first_boot_* arrays once per user and never touches them again.
+runtime_resource_overlay {
+    name: "T2eSettingsDefaultsOverlay",
+    manifest: "settings-defaults/AndroidManifest.xml",
+    resource_dirs: ["settings-defaults/res"],
+    certificate: "platform",
+}
+
+// Keys, functions and drawing of the keyboard for OpenPhysicalKeyboard.
+runtime_resource_overlay {
+    name: "T2eKeyboardOverlay",
+    manifest: "keyboard/AndroidManifest.xml",
+    resource_dirs: ["keyboard/res"],
+    certificate: "platform",
+}
+
+// Home, Back and the programmable key on LineageOS' Buttons page, key handlers.
+runtime_resource_overlay {
+    name: "T2eLineageOverlay",
+    manifest: "lineage/AndroidManifest.xml",
+    resource_dirs: ["lineage/res"],
+    certificate: "platform",
+}
+
+runtime_resource_overlay {
+    name: "T2eLineagePartsOverlay",
+    manifest: "lineageparts/AndroidManifest.xml",
+    resource_dirs: ["lineageparts/res"],
+    certificate: "platform",
+}
+
+// Refresh rate entries on the Display page of Settings, and the aspect ratios offered for apps.
+runtime_resource_overlay {
+    name: "T2eSettingsOverlay",
+    manifest: "settings/AndroidManifest.xml",
+    resource_dirs: ["settings/res"],
+    certificate: "platform",
+}
+
+// Address of the privacy policy in the setup assistant.
+runtime_resource_overlay {
+    name: "T2eSetupWizardOverlay",
+    manifest: "setupwizard/AndroidManifest.xml",
+    resource_dirs: ["setupwizard/res"],
+    certificate: "platform",
+}
+
+// Low-power display states for the always-on display.
+runtime_resource_overlay {
+    name: "T2eSystemUiOverlay",
+    manifest: "systemui/AndroidManifest.xml",
+    resource_dirs: ["systemui/res"],
+    certificate: "platform",
+}
+
+// Second rear lens in the camera app. Aperture also needs SYSTEM_CAMERA, see
+// rom/patches/packages/apps/Aperture.
+runtime_resource_overlay {
+    name: "T2eApertureOverlay",
+    manifest: "aperture/AndroidManifest.xml",
+    resource_dirs: ["aperture/res"],
+    certificate: "platform",
+}
+
+// Calls over LTE.
+runtime_resource_overlay {
+    name: "T2eTelephonyOverlay",
+    manifest: "telephony/AndroidManifest.xml",
+    resource_dirs: ["telephony/res"],
+    certificate: "platform",
+}
+
+// No offer to merge calls over LTE for some operators.
+runtime_resource_overlay {
+    name: "T2eCarrierConfigOverlay",
+    manifest: "carrierconfig/AndroidManifest.xml",
+    resource_dirs: ["carrierconfig/res"],
+    certificate: "platform",
+}

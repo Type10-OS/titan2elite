@@ -1,0 +1,41 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Type10 OS <noreply@type10.org>
+Date: Thu, 1 Jan 2026 12:00:00 +0000
+Subject: [PATCH] Keep the log of the previous start on user builds
+
+On user builds liblog drops everything but security events before
+/dev/pmsg0, so 'logcat -L' is empty after a start that failed. Write all
+buffers there, as userdebug does. The log stays in reserved memory, and
+only the log group (which includes an authorized adb shell) can read it.
+---
+ liblog/pmsg_writer.cpp | 17 +----------------
+ 1 file changed, 1 insertion(+), 16 deletions(-)
+
+diff --git a/liblog/pmsg_writer.cpp b/liblog/pmsg_writer.cpp
+index 7f24cf0..849345f 100644
+--- a/liblog/pmsg_writer.cpp
++++ b/liblog/pmsg_writer.cpp
+@@ -77,22 +77,7 @@ int PmsgWrite(log_id_t logId, const struct timespec* ts, const struct iovec* vec
+   size_t i, payloadSize;
+   ssize_t ret;
+ 
+-  if (!ANDROID_DEBUGGABLE) {
+-    if (logId != LOG_ID_EVENTS && logId != LOG_ID_SECURITY) {
+-      return -1;
+-    }
+-
+-    if (logId == LOG_ID_EVENTS) {
+-      if (vec[0].iov_len < 4) {
+-        return -EINVAL;
+-      }
+-
+-      if (SNET_EVENT_LOG_TAG != *static_cast<uint32_t*>(vec[0].iov_base)) {
+-        return -EPERM;
+-      }
+-    }
+-  }
+-
++  // Also on user builds, so that "logcat -L" shows a start that failed.
+   GetPmsgFd();
+ 
+   if (pmsg_fd <= 0) {

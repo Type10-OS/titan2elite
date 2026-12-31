@@ -1,0 +1,117 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Type10 OS <noreply@type10.org>
+Date: Thu, 1 Jan 2026 12:00:00 +0000
+Subject: [PATCH] Fit the digital widget to the exact sizes given by the host
+
+The fonts for portrait were fitted to the maximum height of the widget, on
+the assumption that rows are higher in portrait than in landscape. On a
+nearly square display it is the other way round, because in landscape the
+hotseat moves to the side. The fonts came out too large for portrait and
+the date was cut off.
+
+Use the list of sizes that hosts provide since Android 12 and send one
+layout for each. Hosts without the list are handled as before.
+---
+ .../alarmclock/DigitalAppWidgetProvider.java  | 47 +++++++++++--------
+ 1 file changed, 28 insertions(+), 19 deletions(-)
+
+diff --git a/src/com/android/alarmclock/DigitalAppWidgetProvider.java b/src/com/android/alarmclock/DigitalAppWidgetProvider.java
+index 39d7075..5ad44d6 100644
+--- a/src/com/android/alarmclock/DigitalAppWidgetProvider.java
++++ b/src/com/android/alarmclock/DigitalAppWidgetProvider.java
+@@ -24,6 +24,7 @@ import static android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT;
+ import static android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH;
+ import static android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT;
+ import static android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH;
++import static android.appwidget.AppWidgetManager.OPTION_APPWIDGET_SIZES;
+ import static android.content.Intent.ACTION_CONFIGURATION_CHANGED;
+ import static android.content.Intent.ACTION_LOCALE_CHANGED;
+ import static android.content.Intent.ACTION_TIMEZONE_CHANGED;
+@@ -51,7 +52,9 @@ import android.net.Uri;
+ import android.os.Bundle;
+ import android.text.TextUtils;
+ import android.text.format.DateFormat;
++import android.util.ArrayMap;
+ import android.util.ArraySet;
++import android.util.SizeF;
+ import android.view.LayoutInflater;
+ import android.view.View;
+ import android.widget.LinearLayout;
+@@ -75,6 +78,7 @@ import java.util.Calendar;
+ import java.util.Date;
+ import java.util.List;
+ import java.util.Locale;
++import java.util.Map;
+ import java.util.Set;
+ import java.util.TimeZone;
+ 
+@@ -203,14 +207,31 @@ public class DigitalAppWidgetProvider extends AppWidgetProvider {
+     }
+ 
+     /**
+-     * Compute optimal font and icon sizes offscreen for both portrait and landscape orientations
+-     * using the last known widget size and apply them to the widget.
++     * Compute optimal font and icon sizes offscreen for every size the host may give the widget
++     * and apply them to the widget. Hosts that do not list the sizes only report a range, which is
++     * read as one portrait and one landscape size.
+      */
+     private static void relayoutWidget(Context context, AppWidgetManager wm, int widgetId,
+             Bundle options) {
+-        final RemoteViews portrait = relayoutWidget(context, wm, widgetId, options, true);
+-        final RemoteViews landscape = relayoutWidget(context, wm, widgetId, options, false);
+-        final RemoteViews widget = new RemoteViews(landscape, portrait);
++        final float density = context.getResources().getDisplayMetrics().density;
++        final List<SizeF> sizes = options.getParcelableArrayList(OPTION_APPWIDGET_SIZES);
++        final RemoteViews widget;
++        if (sizes != null && !sizes.isEmpty()) {
++            final Map<SizeF, RemoteViews> views = new ArrayMap<>();
++            for (SizeF size : sizes) {
++                views.put(size, relayoutWidget(context, wm, widgetId,
++                        round(density * size.getWidth()), round(density * size.getHeight())));
++            }
++            widget = new RemoteViews(views);
++        } else {
++            final RemoteViews portrait = relayoutWidget(context, wm, widgetId,
++                    (int) (density * options.getInt(OPTION_APPWIDGET_MIN_WIDTH)),
++                    (int) (density * options.getInt(OPTION_APPWIDGET_MAX_HEIGHT)));
++            final RemoteViews landscape = relayoutWidget(context, wm, widgetId,
++                    (int) (density * options.getInt(OPTION_APPWIDGET_MAX_WIDTH)),
++                    (int) (density * options.getInt(OPTION_APPWIDGET_MIN_HEIGHT)));
++            widget = new RemoteViews(landscape, portrait);
++        }
+         wm.updateAppWidget(widgetId, widget);
+         wm.notifyAppWidgetViewDataChanged(widgetId, R.id.world_city_list);
+     }
+@@ -220,10 +241,10 @@ public class DigitalAppWidgetProvider extends AppWidgetProvider {
+     }
+ 
+     /**
+-     * Compute optimal font and icon sizes offscreen for the given orientation.
++     * Compute optimal font and icon sizes offscreen for the given widget size.
+      */
+     private static RemoteViews relayoutWidget(Context context, AppWidgetManager wm, int widgetId,
+-            Bundle options, boolean portrait) {
++            int targetWidthPx, int targetHeightPx) {
+         // Create a remote view for the digital clock.
+         final String packageName = context.getPackageName();
+         int[] layoutIds = WidgetUtils.getWidgetLayouts(context, widgetId);
+@@ -255,19 +276,7 @@ public class DigitalAppWidgetProvider extends AppWidgetProvider {
+             rv.setViewVisibility(R.id.nextAlarmIcon, VISIBLE);
+         }
+ 
+-        if (options == null) {
+-            options = wm.getAppWidgetOptions(widgetId);
+-        }
+-
+-        // Fetch the widget size selected by the user.
+         final Resources resources = context.getResources();
+-        final float density = resources.getDisplayMetrics().density;
+-        final int minWidthPx = (int) (density * options.getInt(OPTION_APPWIDGET_MIN_WIDTH));
+-        final int minHeightPx = (int) (density * options.getInt(OPTION_APPWIDGET_MIN_HEIGHT));
+-        final int maxWidthPx = (int) (density * options.getInt(OPTION_APPWIDGET_MAX_WIDTH));
+-        final int maxHeightPx = (int) (density * options.getInt(OPTION_APPWIDGET_MAX_HEIGHT));
+-        final int targetWidthPx = portrait ? minWidthPx : maxWidthPx;
+-        final int targetHeightPx = portrait ? maxHeightPx : minHeightPx;
+         final int largestClockFontSizePx =
+                 resources.getDimensionPixelSize(R.dimen.widget_max_clock_font_size);
+ 

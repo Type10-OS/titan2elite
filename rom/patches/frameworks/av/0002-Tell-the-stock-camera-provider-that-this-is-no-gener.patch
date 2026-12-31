@@ -1,0 +1,68 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Type10 OS <noreply@type10.org>
+Date: Thu, 1 Jan 2026 12:00:00 +0000
+Subject: [PATCH] Tell the stock camera provider that this is no generic image
+
+The provider of Unihertz phones offers only some of its cameras until the
+running system has called setNotGsi("NotGsi") on the vendor's agolddaemon.
+
+Written after the patch "Tell Unihertz/Agold we are not a GSI. Fixes aux cam
+on Jelly Max" by Pierre-Hugues Husson (TrebleDroid), as a plain binder call, so
+that no interface library outside the tree is needed. The transaction number
+follows from the order of the methods in IAgoldDaemon.aidl of TrebleDroid's
+vendor_interfaces. cameraserver's permission for the call is in vendor/t2e
+(t2e_camera.te).
+---
+ .../common/aidl/AidlProviderInfo.cpp          | 25 +++++++++++++++++++
+ 1 file changed, 25 insertions(+)
+
+diff --git a/services/camera/libcameraservice/common/aidl/AidlProviderInfo.cpp b/services/camera/libcameraservice/common/aidl/AidlProviderInfo.cpp
+index 4c19ccf..aa10f18 100644
+--- a/services/camera/libcameraservice/common/aidl/AidlProviderInfo.cpp
++++ b/services/camera/libcameraservice/common/aidl/AidlProviderInfo.cpp
+@@ -24,6 +24,8 @@
+ 
+ #include <aidlcommonsupport/NativeHandle.h>
+ #include <android/binder_manager.h>
++#include <binder/IServiceManager.h>
++#include <binder/Parcel.h>
+ #include <android/hardware/ICameraService.h>
+ #include <camera_metadata_hidden.h>
+ 
+@@ -99,6 +101,26 @@ status_t AidlProviderInfo::mapToStatusT(const ndk::ScopedAStatus& s) {
+     return INVALID_OPERATION;
+ }
+ 
++// The stock camera provider of Unihertz phones offers only some of its cameras on
++// a generic system image. The stock system says that it is none by calling
++// setNotGsi() of the vendor's agolddaemon. Does nothing on other devices.
++static void sendNotGsi() {
++    const String16 descriptor("vendor.mediatek.hardware.agolddaemon.IAgoldDaemon");
++    sp<IBinder> daemon =
++            defaultServiceManager()->checkService(descriptor + String16("/default"));
++    if (daemon == nullptr) return;
++
++    // Method 15 of IAgoldDaemon, versions 1 and 2: void setNotGsi(String flag)
++    constexpr uint32_t kSetNotGsi = IBinder::FIRST_CALL_TRANSACTION + 14;
++    Parcel data, reply;
++    data.markForBinder(daemon);
++    data.writeInterfaceToken(descriptor);
++    data.writeString16(String16("NotGsi"));
++    status_t res = daemon->transact(kSetNotGsi, data, &reply);
++    if (res == OK) res = reply.readExceptionCode();
++    ALOGI("%s: result %d", __FUNCTION__, res);
++}
++
+ AidlProviderInfo::AidlProviderInfo(
+             const std::string &providerName,
+             const std::string &providerInstance,
+@@ -159,6 +181,9 @@ status_t AidlProviderInfo::initializeAidlProvider(
+             __FUNCTION__, mProviderName.c_str(), mDeviceState);
+     notifyDeviceStateChange(currentDeviceState);
+ 
++    // Before the list of cameras is read.
++    sendNotGsi();
++
+     res = setUpVendorTags();
+     if (res != OK) {
+         ALOGE("%s: Unable to set up vendor tags from provider '%s'",

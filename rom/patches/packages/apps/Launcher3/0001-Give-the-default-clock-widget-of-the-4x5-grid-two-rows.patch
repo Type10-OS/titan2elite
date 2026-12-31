@@ -1,0 +1,28 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Type10 OS <noreply@type10.org>
+Date: Thu, 1 Jan 2026 12:00:00 +0000
+Subject: [PATCH] Give the default clock widget of the 4x5 grid two rows
+
+The default layout gives the digital clock one row. On a short display such
+as that of the Titan 2 Elite (1080x1200, density 300) a row is 164 px high,
+which leaves 82 px for the time and the date after the paddings. The date
+was cut off.
+
+The row below the clock is empty in this layout, so let the widget use it.
+---
+ res/xml/default_workspace_4x5.xml | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/res/xml/default_workspace_4x5.xml b/res/xml/default_workspace_4x5.xml
+index 40c0344..16f6689 100644
+--- a/res/xml/default_workspace_4x5.xml
++++ b/res/xml/default_workspace_4x5.xml
+@@ -75,7 +75,7 @@
+         launcher:x="0"
+         launcher:y="1"
+         launcher:spanX="4"
+-        launcher:spanY="1" />
++        launcher:spanY="2" />
+ 
+     <!-- Google folder -->
+     <!-- Google, Gmail, Maps, YouTube, Drive, YouTube Music, Play Movies, Duo, Photos -->

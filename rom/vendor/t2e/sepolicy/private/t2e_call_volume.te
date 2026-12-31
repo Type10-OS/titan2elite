@@ -1,0 +1,14 @@
+# Changed copy of the vendor's call volume table (vendor/t2e/audio).
+type t2e_call_volume, domain, coredomain;
+type t2e_call_volume_exec, exec_type, file_type, system_file_type;
+type t2e_call_volume_file, file_type;
+
+init_daemon_domain(t2e_call_volume)
+
+# Every domain may run sh and toybox and read /vendor/etc.
+allow t2e_call_volume t2e_call_volume_file:dir rw_dir_perms;
+allow t2e_call_volume t2e_call_volume_file:file create_file_perms;
+
+# init mounts the copy over the original, which every domain may read.
+allow init vendor_configs_file:file { getattr mounton };
+allow domain t2e_call_volume_file:file { read open getattr map };

@@ -1,0 +1,82 @@
+name: Test report
+description: Installation from Windows, macOS or Linux, and what works after it
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Installation reports from Windows and macOS are especially useful. A report can be submitted as soon as the installation is finished.
+
+        Issues are public. Leave out phone numbers, names, your address, the IMEI and the serial number. For a single fault that you can describe, use *Bug report*.
+  - type: input
+    id: release
+    attributes:
+      label: Release
+      description: The LineageOS version under Settings > About phone
+      placeholder: 24-20270101-UNOFFICIAL-Type10-titan2elite
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Unihertz firmware
+      description: The version that was installed before Type10 OS
+      placeholder: V02.00.09
+    validations:
+      required: true
+  - type: input
+    id: computer
+    attributes:
+      label: Computer used for the installation
+      description: Operating system and version. For Windows, also the USB driver and the state of the phone that needed it (Android, bootloader or fastbootd)
+      placeholder: Windows 11, driver chosen by hand for the bootloader
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: Installation following docs/install.md
+      options:
+        - Worked as described
+        - Worked, but the guide was unclear or wrong in places
+        - Did not work
+        - Updated an earlier release, data kept
+        - Updated an earlier release, data lost
+    validations:
+      required: true
+  - type: textarea
+    id: guide
+    attributes:
+      label: Where the guide was unclear or wrong
+      description: The step, what you expected and what you saw
+  - type: input
+    id: operator
+    attributes:
+      label: Mobile operator and country
+      description: Needed for results about calls, texts and mobile data
+  - type: textarea
+    id: results
+    attributes:
+      label: Results
+      description: Fill in only what you tried. Write works, fails or partly, and one line of explanation if needed
+      value: |
+        Calls out and in, sound both ways:
+        Calls: hold, second call, speaker, mute, Bluetooth headset:
+        Call comes in after an hour with the screen off:
+        Text messages:
+        Mobile data, hotspot:
+        Two SIM cards:
+        Wi-Fi, Bluetooth:
+        GPS:
+        NFC:
+        Cameras:
+        Fingerprint reader:
+        Swipe gestures, keyboard backlight, key shortcuts:
+        Infrared transmitter, FM receiver:
+        Alarm after a night, battery use:
+    validations:
+      required: true
+  - type: input
+    id: duration
+    attributes:
+      label: How long you have used it
+      placeholder: 3 days, as a second phone

@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Type10 OS <noreply@type10.org>
+Date: Thu, 1 Jan 2026 12:00:00 +0000
+Subject: [PATCH] Keep the status badge clear of the camera hole
+
+The badge (HDR, RAW, low battery, muted microphone) sits 12dp from the top
+left corner of the window. The window also covers the display cutout, so on
+a phone with the camera hole in that corner the hole hides most of the badge
+and the rest looks like a misplaced ring around the camera.
+
+Add the cutout height to the top margin, so the badge appears below the hole.
+---
+diff --git a/app/src/main/java/org/lineageos/aperture/CameraActivity.kt b/app/src/main/java/org/lineageos/aperture/CameraActivity.kt
+index 5d3c6fa..6b40711 100644
+--- a/app/src/main/java/org/lineageos/aperture/CameraActivity.kt
++++ b/app/src/main/java/org/lineageos/aperture/CameraActivity.kt
+@@ -426,6 +426,13 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+                 rightMargin = insets.right
+             }
+ 
++            // Keep the status badge clear of a camera hole in the top left corner
++            val cutoutInsets = windowInsets.getInsets(WindowInsetsCompat.Type.displayCutout())
++
++            islandView.updateLayoutParams<ViewGroup.MarginLayoutParams> {
++                topMargin = cutoutInsets.top + 12.px
++            }
++
+             windowInsets
+         }
+ 

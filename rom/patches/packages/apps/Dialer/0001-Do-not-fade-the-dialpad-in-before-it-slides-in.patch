@@ -1,0 +1,39 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Type10 OS <noreply@type10.org>
+Date: Thu, 1 Jan 2026 12:00:00 +0000
+Subject: [PATCH] Do not fade the dialpad in before it slides in
+
+The first time the dialpad was opened it faded in, vanished for a frame
+and then slid in from below. The fade is meant for the search fragment,
+but a transition applies to every fragment of its transaction, and both
+were added in the same one. The fragment library resumes an added fragment
+only when its enter animation is over, and the first slide is started from
+onResume(), so the slide began after the fade had ended.
+
+Add the search fragment in a transaction of its own. The dialpad then has
+no enter animation, is resumed at once and only slides. Later openings
+show the existing fragments without a transition and are unchanged.
+---
+ .../android/dialer/main/impl/MainSearchController.java   | 9 +++++++--
+ 1 file changed, 7 insertions(+), 2 deletions(-)
+
+diff --git a/java/com/android/dialer/main/impl/MainSearchController.java b/java/com/android/dialer/main/impl/MainSearchController.java
+index 085269598bd3..a9d0293988ba 100644
+--- a/java/com/android/dialer/main/impl/MainSearchController.java
++++ b/java/com/android/dialer/main/impl/MainSearchController.java
+@@ -169,8 +169,13 @@ public class MainSearchController implements SearchBarListener {
+     // Show Search
+     if (searchFragment == null) {
+       searchFragment = NewSearchFragment.newInstance();
+-      transaction.add(R.id.search_fragment_container, searchFragment, SEARCH_FRAGMENT_TAG);
+-      transaction.setTransition(FragmentTransaction.TRANSIT_FRAGMENT_FADE);
++      // A transition applies to the whole transaction. Fade the search in one of its own, because
++      // the dialpad slides in by itself once it is resumed, which would wait for the fade.
++      activity.getSupportFragmentManager()
++          .beginTransaction()
++          .add(R.id.search_fragment_container, searchFragment, SEARCH_FRAGMENT_TAG)
++          .setTransition(FragmentTransaction.TRANSIT_FRAGMENT_FADE)
++          .commit();
+     } else if (!isSearchVisible()) {
+       transaction.show(searchFragment);
+     }

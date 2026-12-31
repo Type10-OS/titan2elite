@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Projects of Type10 OS with a repository of their own.
+     Copy to .repo/local_manifests/type10.xml. All revisions are pinned. The address and the revisions stand
+     only here: assemble-patches.sh and install-vendor.sh read them. -->
+<manifest>
+  <remote name="type10" fetch="https://github.com/Type10-OS/" />
+  <project path="packages/services/OpenMediatekIms" name="open-mediatek-ims" remote="type10" revision="251441355c80804d4477e06e89eb7640f0a8c6d1" upstream="main" />
+  <project path="packages/apps/OpenPhysicalKeyboard" name="open-physical-keyboard" remote="type10" revision="108a3a90b16c3c7b46818c547eb463ca640daf43" upstream="main" />
+</manifest>

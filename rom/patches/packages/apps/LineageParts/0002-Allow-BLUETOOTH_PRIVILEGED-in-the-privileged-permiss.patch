@@ -1,0 +1,23 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Type10 OS <noreply@type10.org>
+Date: Thu, 1 Jan 2026 12:00:00 +0000
+Subject: [PATCH] Allow BLUETOOTH_PRIVILEGED in the privileged permission list
+
+The manifest requests it. Without the entry the system does not start
+when ro.control_privapp_permissions is enforce.
+---
+ org.lineageos.lineageparts.xml | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/org.lineageos.lineageparts.xml b/org.lineageos.lineageparts.xml
+index 23a42a5..5f9c3bd 100644
+--- a/org.lineageos.lineageparts.xml
++++ b/org.lineageos.lineageparts.xml
+@@ -5,6 +5,7 @@
+ -->
+ <permissions>
+     <privapp-permissions package="org.lineageos.lineageparts">
++        <permission name="android.permission.BLUETOOTH_PRIVILEGED"/>
+         <permission name="android.permission.CHANGE_CONFIGURATION"/>
+         <permission name="android.permission.READ_SEARCH_INDEXABLES"/>
+         <permission name="android.permission.WRITE_MEDIA_STORAGE"/>

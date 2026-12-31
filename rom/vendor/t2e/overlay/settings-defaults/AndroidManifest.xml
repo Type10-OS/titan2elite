@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="t2e.overlay.settingsdefaults">
+    <overlay android:targetPackage="org.lineageos.settingsconfig" android:isStatic="true" android:priority="1" />
+    <application android:hasCode="false" />
+</manifest>

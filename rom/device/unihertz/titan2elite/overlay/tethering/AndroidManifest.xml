@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="titan2elite.overlay.tethering">
+    <overlay android:targetPackage="com.android.networkstack.tethering" android:targetName="TetheringConfig" android:isStatic="true" android:priority="9990" />
+    <application android:hasCode="false" />
+</manifest>

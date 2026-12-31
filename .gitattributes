@@ -1,0 +1,4 @@
+# Scripts, init files and policy need LF on every host.
+* text=auto eol=lf
+# Patches must stay byte for byte as they are.
+*.patch -text

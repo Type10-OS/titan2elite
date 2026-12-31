@@ -1,0 +1,53 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Type10 OS <noreply@type10.org>
+Date: Thu, 1 Jan 2026 12:00:00 +0000
+Subject: [PATCH] Allow microG signature spoofing on user builds
+
+LineageOS lets microG report Google's signature on debuggable builds only,
+so a user build cannot run it. Require instead, on every build, that the
+package comes from the system image. The flag also covers updates in /data
+of such a package (ScanPackageUtils.adjustScanFlagsWithPackageSetting).
+
+The other checks stay: only com.google.android.gms and com.android.vending,
+only the pinned microG certificate, only Google's own signature as the
+reported one.
+
+isDebuggable() is left alone, because WebViewUpdateServiceImpl2 uses it to
+relax the minimum version of WebView packages.
+
+Cost: a microG installed by hand on an image without it no longer spoofs,
+debuggable build or not. On user builds, apps that trust Google's signature
+now also trust whoever holds the microG key.
+---
+ core/java/com/android/internal/content/MicrogUtils.java | 8 +++++---
+ 1 file changed, 5 insertions(+), 3 deletions(-)
+
+diff --git a/core/java/com/android/internal/content/MicrogUtils.java b/core/java/com/android/internal/content/MicrogUtils.java
+index 71b32ff6bb24..787e9b692df8 100644
+--- a/core/java/com/android/internal/content/MicrogUtils.java
++++ b/core/java/com/android/internal/content/MicrogUtils.java
+@@ -16,6 +16,7 @@ import android.content.pm.SigningDetails;
+ import android.os.Bundle;
+ import android.text.TextUtils;
+ 
++import com.android.internal.pm.parsing.pkg.AndroidPackageLegacyUtils;
+ import com.android.server.pm.pkg.AndroidPackage;
+ 
+ /**
+@@ -42,12 +43,13 @@ public final class MicrogUtils {
+     }
+ 
+     /**
+-     * Whether the package is a microG package signed with the real microG key. Always false on
+-     * non-debuggable builds.
++     * Whether the package is a microG package that is part of the system image, or an update of
++     * one, and is signed with the real microG key.
+      */
+     public static boolean isMicrogSigned(@NonNull AndroidPackage pkg) {
+         SigningDetails signingDetails = pkg.getSigningDetails();
+-        return isDebuggable() && isMicrogPackageName(pkg.getPackageName())
++        return isMicrogPackageName(pkg.getPackageName())
++                && AndroidPackageLegacyUtils.isSystem(pkg)
+                 && signingDetails != null
+                 && Signature.areExactMatch(signingDetails, new Signature[]{REAL_SIGNATURE});
+     }

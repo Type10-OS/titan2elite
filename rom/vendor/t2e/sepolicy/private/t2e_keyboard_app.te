@@ -1,0 +1,9 @@
+# Tall screen (vendor/t2e/keyboard). It tells the daemon of the keyboard where the picture is.
+type t2e_keyboard_app, domain, coredomain;
+
+app_domain(t2e_keyboard_app)
+
+# The services every app may use, enough for a tile.
+allow t2e_keyboard_app app_api_service:service_manager find;
+
+set_prop(t2e_keyboard_app, opk_prop)

@@ -1,0 +1,89 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Type10 OS <noreply@type10.org>
+Date: Thu, 1 Jan 2026 12:00:00 +0000
+Subject: [PATCH] Offer the aspect ratio of single apps on phones too
+
+Settings > Apps > Aspect ratio lists every app with a launcher icon, but the
+choice only took effect on displays that ignore the orientation apps ask for,
+by default those at least 600 dp wide. An almost square phone needs it as well,
+and has to keep rotating for apps in landscape.
+
+Apply it on other displays too, to apps in full screen. In split screen it
+would leave a strip about 180 dp wide on the Titan 2 Elite.
+
+Report the smallest width of the narrowed app too, so that apps which scale
+their layout with it get the dimensions of a phone of that width.
+
+diff --git a/services/core/java/com/android/server/wm/ActivityRecord.java b/services/core/java/com/android/server/wm/ActivityRecord.java
+index 85e6a3573..247fab21a 100644
+--- a/services/core/java/com/android/server/wm/ActivityRecord.java
++++ b/services/core/java/com/android/server/wm/ActivityRecord.java
+@@ -7762,7 +7762,11 @@ final class ActivityRecord extends WindowToken {
+                         // possible with this logic. Not having smallestScreenWidthDp completely
+                         // accurate on phones shouldn't make the big difference and is expected
+                         // to be already well-tested by apps.
+-                        || (isIgnoreOrientationRequest
++                        // Not so with an aspect ratio chosen by the user: apps that scale their
++                        // layout with smallestScreenWidthDp would be too large for their width.
++                        || ((isIgnoreOrientationRequest
++                                || mAppCompatController.getAspectRatioOverrides()
++                                        .shouldApplyUserMinAspectRatioOverride())
+                 && aspectRatioPolicy.isAspectRatioApplied()))) {
+             // TODO(b/264034555): Use mDisplayContent to calculate smallestScreenWidthDp from all
+             // rotations and only re-calculate if parent bounds have non-orientation size change.
+diff --git a/services/core/java/com/android/server/wm/AppCompatAspectRatioOverrides.java b/services/core/java/com/android/server/wm/AppCompatAspectRatioOverrides.java
+index cddea6b40..2ab4d5866 100644
+--- a/services/core/java/com/android/server/wm/AppCompatAspectRatioOverrides.java
++++ b/services/core/java/com/android/server/wm/AppCompatAspectRatioOverrides.java
+@@ -231,7 +231,18 @@ class AppCompatAspectRatioOverrides {
+         return !mAllowUserAspectRatioOverrideOptProp.isFalse()
+                 && mAppCompatConfiguration.isUserAppAspectRatioSettingsEnabled()
+                 && mActivityRecord.mDisplayContent != null
+-                && mActivityRecord.mDisplayContent.getIgnoreOrientationRequest();
++                && (mActivityRecord.mDisplayContent.getIgnoreOrientationRequest()
++                        || isInFullscreenTask());
++    }
++
++    /**
++     * Whether the app has the display to itself. On displays that follow the orientation requests
++     * of apps, a part of the display is too small to be narrowed further.
++     */
++    private boolean isInFullscreenTask() {
++        // The configuration of the activity itself may still be that of the previous mode.
++        final Task task = mActivityRecord.getTask();
++        return task != null && !task.inMultiWindowMode();
+     }
+ 
+     /**
+diff --git a/services/tests/wmtests/src/com/android/server/wm/AppCompatAspectRatioOverridesTest.java b/services/tests/wmtests/src/com/android/server/wm/AppCompatAspectRatioOverridesTest.java
+index 248c80fa3..7540a8d8b 100644
+--- a/services/tests/wmtests/src/com/android/server/wm/AppCompatAspectRatioOverridesTest.java
++++ b/services/tests/wmtests/src/com/android/server/wm/AppCompatAspectRatioOverridesTest.java
+@@ -16,6 +16,7 @@
+ 
+ package com.android.server.wm;
+ 
++import static android.app.WindowConfiguration.WINDOWING_MODE_MULTI_WINDOW;
+ import static android.content.pm.ActivityInfo.OVERRIDE_MIN_ASPECT_RATIO;
+ import static android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE;
+ import static android.content.pm.PackageManager.USER_MIN_ASPECT_RATIO_3_2;
+@@ -186,6 +187,19 @@ public class AppCompatAspectRatioOverridesTest extends WindowTestsBase {
+             robot.activity().createActivityWithComponent();
+             robot.activity().setGetUserMinAspectRatioOverrideCode(USER_MIN_ASPECT_RATIO_3_2);
+ 
++            robot.checkShouldApplyUserMinAspectRatioOverride(/* expected */ true);
++        });
++    }
++
++    @Test
++    public void testShouldApplyUserMinAspectRatioOverride_splitScreen_returnsFalse() {
++        runTestScenario((robot)-> {
++            robot.conf().enableUserAppAspectRatioSettings(/* enabled */ true);
++            robot.activity().setIgnoreOrientationRequest(/* enabled */ false);
++            robot.activity().createActivityWithComponent();
++            robot.activity().setTaskWindowingMode(WINDOWING_MODE_MULTI_WINDOW);
++            robot.activity().setGetUserMinAspectRatioOverrideCode(USER_MIN_ASPECT_RATIO_3_2);
++
+             robot.checkShouldApplyUserMinAspectRatioOverride(/* expected */ false);
+         });
+     }

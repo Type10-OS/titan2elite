@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Lens button for the 2x camera (ID 2). Camera 3 combines cameras 0 and 2
+         and stays hidden: config_ignoreLogicalAuxCameras is true by default. -->
+    <bool name="config_enableAuxCameras">true</bool>
+</resources>

@@ -1,0 +1,5 @@
+# 1: the open vibrator service instead of the vendor's, from the next restart.
+persist.t2e.vibrator         u:object_r:t2e_prop:s0 exact enum 0 1
+
+# Not a setting: set by system_server.
+sys.t2e.double_tap_to_wake   u:object_r:t2e_state_prop:s0 exact enum 0 1

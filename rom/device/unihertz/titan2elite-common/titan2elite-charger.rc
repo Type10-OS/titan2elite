@@ -1,0 +1,15 @@
+# SPDX-FileCopyrightText: The Android Open Source Project
+# SPDX-License-Identifier: Apache-2.0
+#
+# Charging while the phone is off: battery picture, and start with the power button. In stock a MediaTek program
+# in system_ext does this; the vendor has no service for it.
+# From hardware/interfaces/health/2.1/README.md, with the group graphics for the display.
+service charger /system/bin/charger
+    class charger
+    user system
+    group system wakelock input graphics
+    capabilities SYS_BOOT
+    file /dev/kmsg w
+    file /sys/fs/pstore/console-ramoops-0 r
+    file /sys/fs/pstore/console-ramoops r
+    file /proc/last_kmsg r

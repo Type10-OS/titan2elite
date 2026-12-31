@@ -1,0 +1,232 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Type10 OS <noreply@type10.org>
+Date: Thu, 1 Jan 2026 12:00:00 +0000
+Subject: [PATCH] Check the proximity sensor for typing keys and taps too
+
+"Prevent accidental wake-up" covers the wake key of the touchscreen only. The
+keys of a built-in keyboard also wake the phone, and in the always-on display
+SystemUI wakes it after two taps. Both happen in a pocket.
+
+Request the same check for these. External keyboards, the power button and the
+fingerprint sensor wake the phone without it, as before.
+
+The check reads the call state in the name of the system, which SystemUI may
+not do. Run it with the identity of the system.
+
+Requests now come from two threads. Decide under the lock whether a check is
+already running, so that two cannot start at once.
+---
+ .../power/data/repository/PowerRepository.kt  | 32 ++++++++++++++-----
+ .../domain/interactor/PowerInteractor.kt      | 16 +++++++++-
+ .../systemui/shade/PulsingGestureListener.kt  |  6 +++-
+ .../data/repository/FakePowerRepository.kt    |  6 +++-
+ .../server/policy/PhoneWindowManager.java     | 16 ++++++++--
+ .../server/power/PowerManagerService.java     | 28 ++++++++++------
+ 6 files changed, 81 insertions(+), 23 deletions(-)
+
+diff --git a/packages/SystemUI/src/com/android/systemui/power/data/repository/PowerRepository.kt b/packages/SystemUI/src/com/android/systemui/power/data/repository/PowerRepository.kt
+index 59f6280..f0fc3da 100644
+--- a/packages/SystemUI/src/com/android/systemui/power/data/repository/PowerRepository.kt
++++ b/packages/SystemUI/src/com/android/systemui/power/data/repository/PowerRepository.kt
+@@ -23,6 +23,7 @@ import android.content.Context
+ import android.content.Intent
+ import android.content.IntentFilter
+ import android.os.PowerManager
++import android.view.Display
+ import com.android.app.tracing.coroutines.flow.traceAs
+ import com.android.keyguard.UserActivityNotifier
+ import com.android.systemui.Flags
+@@ -107,8 +108,17 @@ interface PowerRepository {
+     /** More granular display states, mainly for use in dozing. */
+     val dozeScreenState: MutableStateFlow<DozeScreenStateModel>
+ 
+-    /** Wakes up the device. */
+-    fun wakeUp(why: String, @PowerManager.WakeReason wakeReason: Int)
++    /**
++     * Wakes up the device.
++     *
++     * @param withProximityCheck whether the device stays asleep while something covers the proximity
++     *   sensor, if the user has this check on.
++     */
++    fun wakeUp(
++        why: String,
++        @PowerManager.WakeReason wakeReason: Int,
++        withProximityCheck: Boolean = false,
++    )
+ 
+     /**
+      * Notifies the power repository that a user touch happened.
+@@ -278,12 +288,18 @@ constructor(
+         powerButtonLaunchEvents.tryEmit(event)
+     }
+ 
+-    override fun wakeUp(why: String, wakeReason: Int) {
+-        manager.wakeUp(
+-            systemClock.uptimeMillis(),
+-            wakeReason,
+-            "${applicationContext.packageName}:$why",
+-        )
++    override fun wakeUp(why: String, wakeReason: Int, withProximityCheck: Boolean) {
++        val details = "${applicationContext.packageName}:$why"
++        if (withProximityCheck) {
++            manager.wakeUpWithProximityCheck(
++                systemClock.uptimeMillis(),
++                wakeReason,
++                details,
++                Display.DEFAULT_DISPLAY,
++            )
++        } else {
++            manager.wakeUp(systemClock.uptimeMillis(), wakeReason, details)
++        }
+     }
+ 
+     @SuppressLint("MissingPermission")
+diff --git a/packages/SystemUI/src/com/android/systemui/power/domain/interactor/PowerInteractor.kt b/packages/SystemUI/src/com/android/systemui/power/domain/interactor/PowerInteractor.kt
+index 7ac1206..e91c745 100644
+--- a/packages/SystemUI/src/com/android/systemui/power/domain/interactor/PowerInteractor.kt
++++ b/packages/SystemUI/src/com/android/systemui/power/domain/interactor/PowerInteractor.kt
+@@ -151,10 +151,24 @@ constructor(
+      * @param wakeReason the PowerManager-based reason why we're waking the device.
+      */
+     fun wakeUpIfDozing(why: String, @PowerManager.WakeReason wakeReason: Int) {
++        wakeUpIfDozing(why, wakeReason, withProximityCheck = false)
++    }
++
++    /**
++     * Wakes up the device if the device was dozing.
++     *
++     * @param withProximityCheck whether the device stays asleep while something covers the proximity
++     *   sensor, if the user has this check on.
++     */
++    fun wakeUpIfDozing(
++        why: String,
++        @PowerManager.WakeReason wakeReason: Int,
++        withProximityCheck: Boolean,
++    ) {
+         if (
+             statusBarStateController.isDozing && screenOffAnimationController.allowWakeUpIfDozing()
+         ) {
+-            repository.wakeUp(why, wakeReason)
++            repository.wakeUp(why, wakeReason, withProximityCheck)
+             falsingCollector.onScreenOnFromTouch()
+         }
+     }
+diff --git a/packages/SystemUI/src/com/android/systemui/shade/PulsingGestureListener.kt b/packages/SystemUI/src/com/android/systemui/shade/PulsingGestureListener.kt
+index fc53866..3ce278f 100644
+--- a/packages/SystemUI/src/com/android/systemui/shade/PulsingGestureListener.kt
++++ b/packages/SystemUI/src/com/android/systemui/shade/PulsingGestureListener.kt
+@@ -133,7 +133,11 @@ constructor(
+                 !falsingManager.isProximityNear &&
+                 !falsingManager.isFalseDoubleTap
+         ) {
+-            powerInteractor.wakeUpIfDozing("PULSING_DOUBLE_TAP", PowerManager.WAKE_REASON_TAP)
++            powerInteractor.wakeUpIfDozing(
++                "PULSING_DOUBLE_TAP",
++                PowerManager.WAKE_REASON_TAP,
++                withProximityCheck = true,
++            )
+             return true
+         }
+ 
+diff --git a/packages/SystemUI/tests/utils/src/com/android/systemui/power/data/repository/FakePowerRepository.kt b/packages/SystemUI/tests/utils/src/com/android/systemui/power/data/repository/FakePowerRepository.kt
+index df1b758..198ab26 100644
+--- a/packages/SystemUI/tests/utils/src/com/android/systemui/power/data/repository/FakePowerRepository.kt
++++ b/packages/SystemUI/tests/utils/src/com/android/systemui/power/data/repository/FakePowerRepository.kt
+@@ -72,7 +72,11 @@ class FakePowerRepository @Inject constructor() : PowerRepository {
+         _isInteractive.value = value
+     }
+ 
+-    override fun wakeUp(why: String, @PowerManager.WakeReason wakeReason: Int) {
++    override fun wakeUp(
++        why: String,
++        @PowerManager.WakeReason wakeReason: Int,
++        withProximityCheck: Boolean,
++    ) {
+         lastWakeWhy = why
+         lastWakeReason = wakeReason
+     }
+diff --git a/services/core/java/com/android/server/policy/PhoneWindowManager.java b/services/core/java/com/android/server/policy/PhoneWindowManager.java
+index e17c6ae..1d1e9e6 100644
+--- a/services/core/java/com/android/server/policy/PhoneWindowManager.java
++++ b/services/core/java/com/android/server/policy/PhoneWindowManager.java
+@@ -5662,8 +5662,7 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+         }
+ 
+         if (isWakeKey) {
+-            // Check proximity only on wake key
+-            wakeUpFromWakeKey(event, event.getKeyCode() == KeyEvent.KEYCODE_WAKEUP);
++            wakeUpFromWakeKey(event, shouldCheckProximityForWakeKey(event));
+         }
+ 
+         // If the key event is targeted to a specific display, then the user is interacting with
+@@ -6320,6 +6319,19 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+                 false);
+     }
+ 
++    /**
++     * Whether to check the proximity sensor before this key wakes the device. A pocket can press
++     * the keys of a built-in keyboard, but an external one can be in use while the device is in a
++     * pocket.
++     */
++    private boolean shouldCheckProximityForWakeKey(KeyEvent event) {
++        if (event.getKeyCode() == KeyEvent.KEYCODE_WAKEUP) {
++            return true;
++        }
++        final InputDevice device = event.getDevice();
++        return device != null && device.isFullKeyboard() && !device.isExternal();
++    }
++
+     private void wakeUpFromWakeKey(KeyEvent event, boolean withProximityCheck) {
+         wakeUpFromWakeKey(
+                 event.getDisplayId(),
+diff --git a/services/core/java/com/android/server/power/PowerManagerService.java b/services/core/java/com/android/server/power/PowerManagerService.java
+index 4e08aa9..14f1150 100644
+--- a/services/core/java/com/android/server/power/PowerManagerService.java
++++ b/services/core/java/com/android/server/power/PowerManagerService.java
+@@ -6971,7 +6971,13 @@ public final class PowerManagerService extends SystemService
+                 }
+             };
+             if (checkProximity) {
+-                runWithProximityCheck(r);
++                // The check reads the call state, which needs the identity of the system.
++                final long ident = Binder.clearCallingIdentity();
++                try {
++                    runWithProximityCheck(r);
++                } finally {
++                    Binder.restoreCallingIdentity(ident);
++                }
+             } else {
+                 r.run();
+             }
+@@ -8590,20 +8596,22 @@ public final class PowerManagerService extends SystemService
+     }
+ 
+     private void runWithProximityCheck(final Runnable r) {
+-        if (mHandler.hasMessages(MSG_WAKE_UP)) {
+-            // A message is already queued
+-            return;
+-        }
+-
+         final TelephonyManager tm = mContext.getSystemService(TelephonyManager.class);
+         final boolean hasIncomingCall = tm.getCallState() == TelephonyManager.CALL_STATE_RINGING;
+ 
+         if (mProximityWakeSupported && mProximityWakeEnabled
+                 && mProximitySensor != null && !hasIncomingCall) {
+-            final Message msg = mHandler.obtainMessage(MSG_WAKE_UP);
+-            msg.obj = r;
+-            mHandler.sendMessageDelayed(msg, mProximityTimeOut);
+-            runPostProximityCheck(r);
++            // The key policy and SystemUI can ask for a check at the same time.
++            synchronized (mProximityWakeLock) {
++                if (mHandler.hasMessages(MSG_WAKE_UP)) {
++                    // A message is already queued
++                    return;
++                }
++                final Message msg = mHandler.obtainMessage(MSG_WAKE_UP);
++                msg.obj = r;
++                mHandler.sendMessageDelayed(msg, mProximityTimeOut);
++                runPostProximityCheck(r);
++            }
+         } else {
+             r.run();
+         }

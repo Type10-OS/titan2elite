@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Keys listed in Settings > System > Buttons: Home (1), Back (2), the
+         programmable key as the assistant key (8) and volume (64). Recents (16) is
+         left out: the setup wizard would then choose 3-button navigation. -->
+    <integer name="config_deviceHardwareKeys">75</integer>
+
+    <!-- The programmable key does nothing until the user picks an action. -->
+    <integer name="config_pressOnAssistBehavior">0</integer>
+    <integer name="config_longPressOnAssistBehavior">0</integer>
+
+    <!-- Libraries and classes that see every key first: LineageOS' own, repeated because an overlay
+         replaces the whole list, and that of OpenPhysicalKeyboard. -->
+    <string-array name="config_deviceKeyHandlerLibs" translatable="false">
+        <item>/system_ext/priv-app/LineageParts/LineageParts.apk</item>
+        <item>/system_ext/framework/opk-key-handler.jar</item>
+    </string-array>
+    <string-array name="config_deviceKeyHandlerClasses" translatable="false">
+        <item>org.lineageos.lineageparts.gestures.KeyHandler</item>
+        <item>org.opk.keyhandler.KeyHandler</item>
+    </string-array>
+
+    <!-- "Prevent accidental wake-up": taps and typing keys do not wake the phone while
+         something covers the proximity sensor. The sensor starts too slowly for the
+         default limit of 250 ms, after which the phone wakes in any case. -->
+    <bool name="config_proximityCheckOnWake">true</bool>
+    <bool name="config_proximityCheckOnWakeEnabledByDefault">true</bool>
+    <integer name="config_proximityCheckTimeout">500</integer>
+
+    <!-- Charging control stays off by default. When switched on it starts with the
+         plain limit (3) of 80 %, not with the schedule that follows the alarm. -->
+    <integer name="config_defaultChargingControlMode">3</integer>
+</resources>

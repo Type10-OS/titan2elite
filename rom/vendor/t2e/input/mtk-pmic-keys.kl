@@ -1,0 +1,4 @@
+# Power key and programmable key. Everything but the latter is as in Generic.kl.
+key 42    SHIFT_LEFT
+key 116   POWER
+key 249   ASSIST

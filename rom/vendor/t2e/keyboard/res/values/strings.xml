@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="title">Titan 2 Elite keyboard</string>
+
+    <!-- Name of the key layout in Android's Physical keyboard settings. -->
+    <string name="layout_qwerty">Titan 2 Elite (QWERTY)</string>
+
+    <!-- Quick settings tile and function of a key: a taller, narrower picture. -->
+    <string name="tall_screen">Tall screen</string>
+    <string name="tall_screen_summary">For apps that do not fit the display</string>
+</resources>

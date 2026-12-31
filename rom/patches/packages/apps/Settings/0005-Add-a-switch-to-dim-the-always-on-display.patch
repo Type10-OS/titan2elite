@@ -1,0 +1,93 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Type10 OS <noreply@type10.org>
+Date: Thu, 1 Jan 2026 12:00:00 +0000
+Subject: [PATCH] Add a switch to dim the always-on display
+
+Show DOZE_ALWAYS_ON_DIM on the page of the always-on display. Like the other
+switches there, it is disabled while the always-on display is off.
+
+diff --git a/res/values/cm_strings.xml b/res/values/cm_strings.xml
+index 9943533..0255d17 100644
+--- a/res/values/cm_strings.xml
++++ b/res/values/cm_strings.xml
+@@ -62,6 +62,11 @@
+     <string name="status_bar_double_tap_to_sleep_title">Tap to sleep</string>
+     <string name="status_bar_double_tap_to_sleep_summary">Double-tap on the status bar or lockscreen to turn off the display</string>
+ 
++    <!-- Always-on display: lower brightness -->
++    <string name="doze_always_on_dim_title">Dim</string>
++    <string name="doze_always_on_dim_purpose" translatable="false">Whether the always-on display is dimmed</string>
++    <string name="doze_always_on_dim_summary">Lower the brightness of the always-on display</string>
++
+     <!-- Smart cover -->
+     <string name="smart_cover_title">Smart cover</string>
+     <string name="smart_cover_summary">Turn off the display when the cover is closed</string>
+diff --git a/src/com/android/settings/display/AmbientDisplayAlwaysOnPreferenceScreen.kt b/src/com/android/settings/display/AmbientDisplayAlwaysOnPreferenceScreen.kt
+index c2fff8e..fef081b 100644
+--- a/src/com/android/settings/display/AmbientDisplayAlwaysOnPreferenceScreen.kt
++++ b/src/com/android/settings/display/AmbientDisplayAlwaysOnPreferenceScreen.kt
+@@ -32,6 +32,7 @@ import com.android.settings.contract.KEY_AMBIENT_DISPLAY_ALWAYS_ON
+ import com.android.settings.core.PreferenceScreenMixin
+ import com.android.settings.display.AmbientDisplayAlwaysOnPreferenceScreenController.isAodSuppressedByBedtime
+ import com.android.settings.display.AmbientDisplaySettingsController
++import com.android.settings.display.ambient.AmbientDimPreference
+ import com.android.settings.display.ambient.AmbientDisplayIllustration
+ import com.android.settings.display.ambient.AmbientDisplayMainSwitchPreference
+ import com.android.settings.display.ambient.AmbientDisplayStorage
+@@ -173,6 +174,7 @@ open class AmbientDisplayAlwaysOnPreferenceScreen(context: Context) :
+             +AmbientDisplayTopIntroPreference()
+             +AmbientDisplayIllustration(context)
+             +AmbientDisplayMainSwitchPreference()
++            +AmbientDimPreference(context)
+             if (context.isAmbientInactivityDetectionAvailable) {
+                 +AmbientInactivityDetectionPreference(context)
+             }
+diff --git a/src/com/android/settings/display/ambient/AmbientDimPreference.kt b/src/com/android/settings/display/ambient/AmbientDimPreference.kt
+new file mode 100644
+index 0000000..be85135
+--- /dev/null
++++ b/src/com/android/settings/display/ambient/AmbientDimPreference.kt
+@@ -0,0 +1,43 @@
++/*
++ * SPDX-FileCopyrightText: The Type10 OS authors
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.settings.display.ambient
++
++import android.content.Context
++import android.provider.Settings.Secure.DOZE_ALWAYS_ON
++import android.provider.Settings.Secure.DOZE_ALWAYS_ON_DIM
++import com.android.settings.R
++import com.android.settingslib.datastore.KeyValueStore
++import com.android.settingslib.datastore.SettingsSecureStore
++import com.android.settingslib.metadata.SwitchPreference
++import com.android.settingslib.metadata.preferencesapi.preconditions.PreconditionStability
++
++/** Preference to dim the always-on display. */
++class AmbientDimPreference(context: Context) :
++    SwitchPreference(
++        key = KEY,
++        purpose = R.string.doze_always_on_dim_purpose,
++        title = R.string.doze_always_on_dim_title,
++        summary = R.string.doze_always_on_dim_summary,
++    ) {
++
++    private val dozeAlwaysOnDataStore = AmbientDisplayStorage(context)
++
++    override fun dependencies(context: Context) = arrayOf(AmbientDisplayMainSwitchPreference.KEY)
++
++    override fun getEnabledDescription(): String = "Always-on display must be enabled."
++
++    override fun getEnabledStability() = PreconditionStability.UNSTABLE
++
++    override fun isEnabled(context: Context) = dozeAlwaysOnDataStore.getBoolean(DOZE_ALWAYS_ON)!!
++
++    override fun storage(context: Context) = context.dataStore
++
++    companion object {
++        const val KEY = DOZE_ALWAYS_ON_DIM
++
++        private val Context.dataStore: KeyValueStore
++            get() = SettingsSecureStore.get(this).apply { setDefaultValue(KEY, false) }
++    }
++}

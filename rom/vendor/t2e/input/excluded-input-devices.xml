@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android must not open the keyboard touch surface: it would treat it as a
+     second touchscreen. opkd and tools such as Plektra's gesture
+     detector read the raw device instead. -->
+<devices>
+    <device name="touchPad" />
+</devices>

@@ -1,0 +1,13 @@
+// Call volume table with a wider range, made on the phone from the vendor's own.
+sh_binary {
+    name: "t2e-call-volume",
+    src: "t2e-call-volume.sh",
+    system_ext_specific: true,
+}
+
+prebuilt_etc {
+    name: "t2e-call-volume.rc",
+    src: "t2e-call-volume.rc",
+    sub_dir: "init",
+    system_ext_specific: true,
+}

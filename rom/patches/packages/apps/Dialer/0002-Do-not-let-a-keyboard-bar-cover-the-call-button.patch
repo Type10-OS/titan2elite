@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Type10 OS <noreply@type10.org>
+Date: Thu, 1 Jan 2026 12:00:00 +0000
+Subject: [PATCH] Do not let a keyboard bar cover the call button
+
+The number field asks for no on-screen keyboard, but with a hardware
+keyboard an input method may still show a bar for it. The dialpad does
+not make room, so the bar covers the call button.
+
+Do not offer the field to input methods. DialerKeyListener handles the
+keys, and prefers the number printed on a key.
+---
+diff --git a/java/com/android/dialer/dialpadview/DigitsEditText.java b/java/com/android/dialer/dialpadview/DigitsEditText.java
+index 3d30d7f..becf69f 100644
+--- a/java/com/android/dialer/dialpadview/DigitsEditText.java
++++ b/java/com/android/dialer/dialpadview/DigitsEditText.java
+@@ -35,6 +35,15 @@ public class DigitsEditText extends ResizingTextEditText {
+     setShowSoftInputOnFocus(false);
+   }
+ 
++  /**
++   * The dialpad is this field's keyboard. Input methods for hardware keyboards show a bar for every
++   * text field, which would cover the call button. Number keys work without an input method.
++   */
++  @Override
++  public boolean onCheckIsTextEditor() {
++    return false;
++  }
++
+   @Override
+   protected void onFocusChanged(boolean focused, int direction, Rect previouslyFocusedRect) {
+     super.onFocusChanged(focused, direction, previouslyFocusedRect);

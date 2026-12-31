@@ -1,0 +1,23 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Type10 OS <noreply@type10.org>
+Date: Thu, 1 Jan 2026 12:00:00 +0000
+Subject: [PATCH] sepolicy: enforce backuptool
+
+It keeps add-ons across updates installed by update_engine. Images are
+installed from a computer, so it never runs.
+---
+ common/private/backuptool.te | 4 ----
+ 1 file changed, 4 deletions(-)
+
+diff --git a/common/private/backuptool.te b/common/private/backuptool.te
+index b948b61..6e79e61 100644
+--- a/common/private/backuptool.te
++++ b/common/private/backuptool.te
+@@ -5,7 +5,3 @@ neverallow {
+     -recovery
+     -update_engine
+ } backuptool:process transition;
+-
+-userdebug_or_eng(`
+-    permissive backuptool;
+-')

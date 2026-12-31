@@ -1,0 +1,39 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Type10 OS <noreply@type10.org>
+Date: Thu, 1 Jan 2026 12:00:00 +0000
+Subject: [PATCH] Do not cover the app when a hardware keyboard hides the
+ keyboard
+
+With a hardware keyboard the input view is hidden and onComputeInsets()
+reports its height as the top of the insets. That height is 0 if the view
+was created but never laid out: the insets then cover the whole window,
+and apps are resized to nothing.
+
+This happens when the view is recreated while hidden: when LatinIME is
+selected again in a process that has already created it, or when dark mode
+changes.
+
+Use the height of the window, as InputMethodService does.
+---
+ java/src/com/android/inputmethod/latin/LatinIME.java | 8 +++++---
+ 1 file changed, 5 insertions(+), 3 deletions(-)
+
+diff --git a/java/src/com/android/inputmethod/latin/LatinIME.java b/java/src/com/android/inputmethod/latin/LatinIME.java
+index dd13879..619b882 100644
+--- a/java/src/com/android/inputmethod/latin/LatinIME.java
++++ b/java/src/com/android/inputmethod/latin/LatinIME.java
+@@ -1320,9 +1320,11 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
+         final int inputHeight = mInputView.getHeight();
+         if (isImeSuppressedByHardwareKeyboard() && !visibleKeyboardView.isShown()) {
+             // If there is a hardware keyboard and a visible software keyboard view has been hidden,
+-            // no visual element will be shown on the screen.
+-            outInsets.contentTopInsets = inputHeight;
+-            outInsets.visibleTopInsets = inputHeight;
++            // no visual element will be shown on the screen. The input view may not have been laid
++            // out yet, so do not use its height.
++            final int windowHeight = getWindow().getWindow().getDecorView().getHeight();
++            outInsets.contentTopInsets = windowHeight;
++            outInsets.visibleTopInsets = windowHeight;
+             mInsetsUpdater.setInsets(outInsets);
+             return;
+         }

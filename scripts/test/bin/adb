@@ -1,0 +1,25 @@
+#!/bin/bash
+# Fake adb. State is in $FAKE: files mode, serial, props, gsi, level, framework; every call is logged, without the serial.
+g() { cat "$FAKE/$1" 2> /dev/null; }
+named=''
+if [ "$1" = -s ]; then named=$2; shift 2; fi
+echo "adb $*" >> "$FAKE/log"
+case $1 in
+    start-server | get-state | get-serialno) ;;
+    *) [ "$named" = "$(g serial)" ] || { echo "FORBIDDEN adb without the phone's name: $*" >> "$FAKE/log"; exit 99; } ;;
+esac
+case $1 in
+    start-server) ;;
+    get-state) if [ "$(g mode)" = adb ]; then echo device; else echo "error: no devices/emulators found" >&2; exit 1; fi ;;
+    get-serialno) g serial ;;
+    reboot) [ "$2" = fastboot ] && echo fastbootd > "$FAKE/mode" ;;
+    exec-out) [ "$2 $3" = "cat /system/framework/framework-res.apk" ] && g framework ;;
+    shell) shift
+        case "$*" in
+            "getprop "*) sed -n "s/^$2=//p" "$FAKE/props" ;;
+            "dumpsys battery") printf '  AC powered: false\n  level: %s\n' "$(g level)" ;;
+            "gsi_tool status") g gsi ;;
+            *) echo "unexpected: $*" >&2; exit 99 ;;
+        esac ;;
+    *) echo "unexpected adb $*" >&2; exit 99 ;;
+esac

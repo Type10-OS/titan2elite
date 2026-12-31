@@ -1,0 +1,6 @@
+# persist.t2e.*: the choice of vendor services, set by adb shell (which cannot set default_prop on a
+# user build).
+system_internal_prop(t2e_prop)
+
+# sys.t2e.*: tap to wake, from system_server (rom/patches/frameworks/base).
+system_internal_prop(t2e_state_prop)

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- No desktop windowing: it draws a handle over the status bar in every app. -->
+    <bool name="config_isDesktopModeSupported">false</bool>
+    <bool name="config_canInternalDisplayHostDesktops">false</bool>
+
+    <!-- Display geometry of the 1080x1200 panel in pixels: the square around the camera
+         hole in the top left corner, the outline with its rounded corners of radius 95, and
+         a status bar tall enough to clear the hole. -->
+    <string name="config_mainBuiltInDisplayCutout">M 0 0 H 123 V 123 H 0 V 0 Z @left</string>
+    <string name="config_mainBuiltInDisplayCutoutRectApproximation">M 0 0 H 123 V 123 H 0 V 0 Z @left</string>
+    <string name="config_mainDisplayShape">M95,0 H985 A95,95 0 0,1 1080,95 V1105 A95,95 0 0,1 985,1200 H95 A95,95 0 0,1 0,1105 V95 A95,95 0 0,1 95,0 Z</string>
+    <dimen name="status_bar_height_default">123px</dimen>
+    <dimen name="status_bar_height_portrait">123px</dimen>
+    <dimen name="rounded_corner_radius">95px</dimen>
+    <dimen name="rounded_corner_content_padding">10px</dimen>
+
+    <!-- Offer the always-on display, off by default, at the vendor's brightness
+         of 65 of 255. -->
+    <bool name="config_dozeAlwaysOnDisplayAvailable">true</bool>
+    <bool name="config_dozeAlwaysOnEnabled">false</bool>
+    <item name="config_screenBrightnessDozeFloat" format="float" type="dimen">0.25</item>
+
+    <!-- The first boot turns the smart cover on. -->
+    <bool name="config_lidControlsSleep">true</bool>
+
+    <!-- The display lights up when the charger is removed. -->
+    <bool name="config_unplugTurnsOnScreen">true</bool>
+
+    <!-- Double tap to wake in Settings, see input/t2e-tap-to-wake.rc. -->
+    <bool name="config_supportDoubleTapWake">true</bool>
+
+    <!-- Settings > Apps > Aspect ratio, see also overlay/settings. "Full screen" stays off: it
+         matters only for the few apps that declare a ratio themselves, but Settings would show it as
+         the user's choice in every newer app. -->
+    <bool name="config_appCompatUserAppAspectRatioSettingsIsEnabled">true</bool>
+    <bool name="config_appCompatUserAppAspectRatioFullscreenIsEnabled">false</bool>
+
+    <!-- Settings > Display > Colours: natural, boosted, saturated, adaptive. -->
+    <integer-array name="config_availableColorModes">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+    </integer-array>
+
+    <!-- Settings can turn off the notification light. -->
+    <bool name="config_intrusiveNotificationLed">true</bool>
+
+    <!-- The speaker is loud: finer volume steps and a lower default. -->
+    <integer name="config_audio_ring_vol_steps">15</integer>
+    <integer name="config_audio_ring_vol_default">7</integer>
+    <integer name="config_audio_notif_vol_steps">15</integer>
+    <integer name="config_audio_notif_vol_default">7</integer>
+</resources>

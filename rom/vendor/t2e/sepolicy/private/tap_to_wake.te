@@ -1,0 +1,4 @@
+# Double tap to wake (vendor/t2e/input/t2e-tap-to-wake.rc). init may write no file that has the
+# general label sysfs.
+type t2e_touch_gesture_sysfs, fs_type, sysfs_type;
+allow init t2e_touch_gesture_sysfs:file w_file_perms;

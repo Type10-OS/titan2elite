@@ -1,0 +1,31 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Type10 OS <noreply@type10.org>
+Date: Thu, 1 Jan 2026 12:00:00 +0000
+Subject: [PATCH] Allow HDR windows without a wide gamut display mode
+
+The composer of the Titan 2 Elite reports only the native color mode, so the
+screen does not count as wide gamut. updateColorModeIfNeeded() then resets every color
+mode to the default, HDR included, although the display offers HDR headroom. No
+window becomes HDR: Ultra HDR photos look like standard ones and do not start
+the HDR brightness of the vendor's display configuration.
+
+Let the HDR headroom alone decide about HDR. Wide gamut without HDR still needs
+a wide gamut display mode.
+---
+ core/java/android/view/ViewRootImpl.java | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/core/java/android/view/ViewRootImpl.java b/core/java/android/view/ViewRootImpl.java
+index f4c299953..be638014e 100644
+--- a/core/java/android/view/ViewRootImpl.java
++++ b/core/java/android/view/ViewRootImpl.java
+@@ -6988,7 +6988,8 @@ public final class ViewRootImpl implements ViewParent,
+         }
+         // TODO: Centralize this sanitization? Why do we let setting bad modes?
+         // Alternatively, can we just let HWUI figure it out? Do we need to care here?
+-        if (colorMode != ActivityInfo.COLOR_MODE_A8
++        // HDR needs the headroom checked above, not a wide gamut color mode of the composer.
++        if (colorMode != ActivityInfo.COLOR_MODE_A8 && !isHdr
+                 && !getConfiguration().isScreenWideColorGamut()) {
+             colorMode = ActivityInfo.COLOR_MODE_DEFAULT;
+         }

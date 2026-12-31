@@ -1,0 +1,10 @@
+# Charging control (service.cpp). The driver creates the switch as 0644 root.
+on boot
+    chown system system /proc/mtk_battery_cmd/current_cmd
+
+service t2e-chargingd /system_ext/bin/t2e-chargingd
+    interface aidl vendor.lineage.health.IChargingControl/default
+    class hal
+    user system
+    group system
+    restart_period 60

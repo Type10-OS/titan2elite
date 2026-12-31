@@ -1,0 +1,242 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Type10 OS <noreply@type10.org>
+Date: Thu, 1 Jan 2026 12:00:00 +0000
+Subject: [PATCH] Use the dynamic search entries of the providers
+
+The search of the settings does not find the screen lock or the
+fingerprint page. On Android 17 Settings serves the Safety Center pages, and
+it gives their entries only as dynamic raw data, because titles and
+availability come from Safety Center at run time. This app never asked for
+that data. The same holds for other pages which left the static index, such
+as Dark theme.
+
+Query the dynamic path each time the search opens, not only at a full
+index. The index table has no unique key, so mark these rows and replace
+them all in the same transaction. Keep them out of the site map, which is
+only built at a full index. Skip entries without a screen title: they are
+injected tiles and accessibility services, which would show up twice, and
+names of accounts and most connected devices.
+
+The new column needs a new schema version. Open the database before the
+check for a full index, or an upgrade would leave only dynamic rows.
+---
+ .../search/SearchIndexableRaw.java            |  5 +++
+ .../indexing/DatabaseIndexingManager.java     | 10 +++++-
+ .../search/indexing/IndexData.java            |  8 +++++
+ .../search/indexing/IndexDataConverter.java   |  4 ++-
+ .../search/indexing/IndexDatabaseHelper.java  |  5 ++-
+ .../indexing/PreIndexDataCollector.java       | 35 +++++++++++++++++++
+ 6 files changed, 64 insertions(+), 3 deletions(-)
+
+diff --git a/src/com/android/settings/intelligence/search/SearchIndexableRaw.java b/src/com/android/settings/intelligence/search/SearchIndexableRaw.java
+index 46ce0c6..393043b 100644
+--- a/src/com/android/settings/intelligence/search/SearchIndexableRaw.java
++++ b/src/com/android/settings/intelligence/search/SearchIndexableRaw.java
+@@ -58,6 +58,11 @@ public class SearchIndexableRaw extends SearchIndexableData {
+      */
+     public String screenTitle;
+ 
++    /**
++     * Whether the entry can change at run time, so that it has to be replaced at each indexing.
++     */
++    public boolean dynamic;
++
+     public SearchIndexableRaw(Context context) {
+         super(context);
+     }
+diff --git a/src/com/android/settings/intelligence/search/indexing/DatabaseIndexingManager.java b/src/com/android/settings/intelligence/search/indexing/DatabaseIndexingManager.java
+index 146b730..6352d5d 100644
+--- a/src/com/android/settings/intelligence/search/indexing/DatabaseIndexingManager.java
++++ b/src/com/android/settings/intelligence/search/indexing/DatabaseIndexingManager.java
+@@ -27,6 +27,7 @@ import static com.android.settings.intelligence.search.indexing.IndexDatabaseHel
+ import static com.android.settings.intelligence.search.indexing.IndexDatabaseHelper.IndexColumns.DATA_SUMMARY_ON_NORMALIZED;
+ import static com.android.settings.intelligence.search.indexing.IndexDatabaseHelper.IndexColumns.DATA_TITLE;
+ import static com.android.settings.intelligence.search.indexing.IndexDatabaseHelper.IndexColumns.DATA_TITLE_NORMALIZED;
++import static com.android.settings.intelligence.search.indexing.IndexDatabaseHelper.IndexColumns.DYNAMIC;
+ import static com.android.settings.intelligence.search.indexing.IndexDatabaseHelper.IndexColumns.ENABLED;
+ import static com.android.settings.intelligence.search.indexing.IndexDatabaseHelper.IndexColumns.ICON;
+ import static com.android.settings.intelligence.search.indexing.IndexDatabaseHelper.IndexColumns.INTENT_ACTION;
+@@ -98,9 +99,13 @@ public class DatabaseIndexingManager {
+     /**
+      * Accumulate all data and non-indexable keys from each of the content-providers.
+      * Only the first indexing for the default language gets static search results - subsequent
+-     * calls will only gather non-indexable keys.
++     * calls will only gather non-indexable keys and the dynamic search results.
+      */
+     public void performIndexing() {
++        // Open the database before isFullIndex() reads the flags: a schema upgrade empties the
++        // tables and clears the flags.
++        getWritableDatabase();
++
+         final Intent intent = new Intent(SearchIndexablesContract.PROVIDER_INTERFACE);
+         final List<ResolveInfo> providers =
+                 mContext.getPackageManager().queryIntentContentProviders(intent, 0);
+@@ -177,6 +182,8 @@ public class DatabaseIndexingManager {
+                 indexData = updateIndexDataPayload(mContext, indexData);
+             }
+ 
++            // The table has no unique key, so remove the dynamic rows of the previous indexing.
++            database.delete(TABLE_PREFS_INDEX, DYNAMIC + " = 1", null);
+             insertIndexData(database, indexData);
+ 
+             // Only check for non-indexable key updates after initial index.
+@@ -255,6 +262,7 @@ public class DatabaseIndexingManager {
+             values.put(PAYLOAD_TYPE, dataRow.payloadType);
+             values.put(PAYLOAD, dataRow.payload);
+             values.put(TOP_LEVEL_MENU_KEY, dataRow.topLevelMenuKey);
++            values.put(DYNAMIC, dataRow.dynamic);
+ 
+             database.replaceOrThrow(TABLE_PREFS_INDEX, null, values);
+         }
+diff --git a/src/com/android/settings/intelligence/search/indexing/IndexData.java b/src/com/android/settings/intelligence/search/indexing/IndexData.java
+index 75de062..cd4ba55 100644
+--- a/src/com/android/settings/intelligence/search/indexing/IndexData.java
++++ b/src/com/android/settings/intelligence/search/indexing/IndexData.java
+@@ -59,6 +59,7 @@ public class IndexData {
+     public final byte[] payload;
+     public final String highlightableMenuKey; // the key of top level settings row
+     public final String topLevelMenuKey; // the key for highlighting the menu entry
++    public final boolean dynamic; // replaced at each indexing
+ 
+     private final Builder mBuilder;
+     private static final String NON_BREAKING_HYPHEN = "\u2011";
+@@ -101,6 +102,7 @@ public class IndexData {
+                 : null;
+         highlightableMenuKey = builder.mHighlightableMenuKey;
+         topLevelMenuKey = builder.mTopLevelMenuKey;
++        dynamic = builder.mDynamic;
+         mBuilder = builder;
+     }
+ 
+@@ -181,6 +183,7 @@ public class IndexData {
+         private ResultPayload mPayload;
+         private String mHighlightableMenuKey;
+         private String mTopLevelMenuKey;
++        private boolean mDynamic;
+ 
+         @Override
+         public String toString() {
+@@ -295,6 +298,11 @@ public class IndexData {
+             return this;
+         }
+ 
++        public Builder setDynamic(boolean dynamic) {
++            mDynamic = dynamic;
++            return this;
++        }
++
+         Builder setTopLevelMenuKey(String topLevelMenuKey) {
+             mTopLevelMenuKey = topLevelMenuKey;
+             mPayload = null; // clear the payload to rebuild intent
+diff --git a/src/com/android/settings/intelligence/search/indexing/IndexDataConverter.java b/src/com/android/settings/intelligence/search/indexing/IndexDataConverter.java
+index 670bb70..a677e2f 100644
+--- a/src/com/android/settings/intelligence/search/indexing/IndexDataConverter.java
++++ b/src/com/android/settings/intelligence/search/indexing/IndexDataConverter.java
+@@ -127,7 +127,8 @@ public class IndexDataConverter {
+         // Step 1: loop indexData and build all static site map pairs.
+         final Map<String, String> classToTitleMap = new TreeMap<>();
+         for (IndexData row : indexData) {
+-            if (TextUtils.isEmpty(row.className)) {
++            // The site map is only built at a full index, so it must not depend on dynamic rows.
++            if (TextUtils.isEmpty(row.className) || row.dynamic) {
+                 continue;
+             }
+             // Build a map of [class, title] for the next step.
+@@ -204,6 +205,7 @@ public class IndexDataConverter {
+                 .setEnabled(enabled)
+                 .setPackageName(raw.packageName)
+                 .setAuthority(authority)
++                .setDynamic(raw.dynamic)
+                 .setKey(raw.key);
+ 
+         return builder.build();
+diff --git a/src/com/android/settings/intelligence/search/indexing/IndexDatabaseHelper.java b/src/com/android/settings/intelligence/search/indexing/IndexDatabaseHelper.java
+index f38fc55..125d994 100644
+--- a/src/com/android/settings/intelligence/search/indexing/IndexDatabaseHelper.java
++++ b/src/com/android/settings/intelligence/search/indexing/IndexDatabaseHelper.java
+@@ -40,7 +40,7 @@ public class IndexDatabaseHelper extends SQLiteOpenHelper {
+     private static final String TAG = "IndexDatabaseHelper";
+ 
+     private static final String DATABASE_NAME = "search_index.db";
+-    private static final int DATABASE_VERSION = 121;
++    private static final int DATABASE_VERSION = 122;
+ 
+     @VisibleForTesting
+     static final String SHARED_PREFS_TAG = "indexing_manager";
+@@ -76,6 +76,7 @@ public class IndexDatabaseHelper extends SQLiteOpenHelper {
+         String PAYLOAD_TYPE = "payload_type";
+         String PAYLOAD = "payload";
+         String TOP_LEVEL_MENU_KEY = "top_level_menu_key";
++        String DYNAMIC = "dynamic";
+     }
+ 
+     public interface MetaColumns {
+@@ -140,6 +141,8 @@ public class IndexDatabaseHelper extends SQLiteOpenHelper {
+                     IndexColumns.PAYLOAD +
+                     ", " +
+                     IndexColumns.TOP_LEVEL_MENU_KEY +
++                    ", " +
++                    IndexColumns.DYNAMIC +
+                     ");";
+ 
+     private static final String CREATE_META_TABLE =
+diff --git a/src/com/android/settings/intelligence/search/indexing/PreIndexDataCollector.java b/src/com/android/settings/intelligence/search/indexing/PreIndexDataCollector.java
+index a859113..5e50f2a 100644
+--- a/src/com/android/settings/intelligence/search/indexing/PreIndexDataCollector.java
++++ b/src/com/android/settings/intelligence/search/indexing/PreIndexDataCollector.java
+@@ -93,6 +93,7 @@ public class PreIndexDataCollector {
+             if (isFullIndex) {
+                 addIndexablesFromRemoteProvider(packageName, authority);
+             }
++            addDynamicIndexablesFromRemoteProvider(packageName, authority);
+ 
+             final long nonIndexableStartTime = System.currentTimeMillis();
+             addNonIndexablesKeysFromRemoteProvider(packageName, authority);
+@@ -128,6 +129,35 @@ public class PreIndexDataCollector {
+         }
+     }
+ 
++    /**
++     * Collects the entries which depend on the state of the device, such as those of Safety Center.
++     */
++    private void addDynamicIndexablesFromRemoteProvider(String packageName, String authority) {
++        final long startTime = System.currentTimeMillis();
++        final List<SearchIndexableRaw> dynamicData = new ArrayList<>();
++        try {
++            final Context context = mContext.createPackageContext(packageName, 0);
++            for (SearchIndexableRaw raw : getIndexablesForRawDataUri(
++                    context, packageName, buildUriForDynamicRawData(authority),
++                    SearchIndexablesContract.INDEXABLES_RAW_COLUMNS)) {
++                // Skip entries without a screen title. These are the tiles of other apps, most of
++                // which already index their own pages, and lists of accessibility services, which
++                // have their own query task, accounts and most connected devices.
++                if (TextUtils.isEmpty(raw.screenTitle)) {
++                    continue;
++                }
++                raw.dynamic = true;
++                dynamicData.add(raw);
++            }
++        } catch (PackageManager.NameNotFoundException | RuntimeException e) {
++            // Not every provider knows this path.
++            Log.w(TAG, "Cannot get dynamic index data from " + authority, e);
++        }
++        mIndexData.addDataToUpdate(authority, dynamicData);
++        Log.d(TAG, "Collecting " + dynamicData.size() + " dynamic entries from " + authority
++                + " took: " + (System.currentTimeMillis() - startTime));
++    }
++
+     @VisibleForTesting
+     List<SearchIndexableResource> getIndexablesForXmlResourceUri(Context packageContext,
+             String packageName, Uri uri, String[] projection) {
+@@ -201,6 +231,11 @@ public class PreIndexDataCollector {
+                 SearchIndexablesContract.INDEXABLES_RAW_PATH);
+     }
+ 
++    private Uri buildUriForDynamicRawData(String authority) {
++        return Uri.parse("content://" + authority + "/" +
++                SearchIndexablesContract.DYNAMIC_INDEXABLES_RAW_PATH);
++    }
++
+     private Uri buildUriForNonIndexableKeys(String authority) {
+         return Uri.parse("content://" + authority + "/" +
+                 SearchIndexablesContract.NON_INDEXABLES_KEYS_PATH);

@@ -1,0 +1,82 @@
+// microG Services and Companion, release APKs from
+// https://github.com/microg/GmsCore/releases (../fetch-prebuilts.sh pins them).
+//
+// Not "preprocessed": Android does not unpack JNI libraries of system apps, so
+// Soong stores them and the dex files uncompressed. That drops the v2 signature;
+// the v1 signature is enough for a system app with target SDK 29. It covers all
+// architectures, so all must stay in the APK.
+android_app_import {
+    name: "GmsCore",
+    apk: "GmsCore.apk",
+    presigned: true,
+    privileged: true,
+    product_specific: true,
+    dex_preopt: {
+        enabled: false,
+    },
+    uses_libs: ["com.android.location.provider"],
+    optional_uses_libs: [
+        "org.apache.http.legacy",
+        "androidx.window.extensions",
+        "androidx.window.sidecar",
+    ],
+    required: [
+        "default-permissions-com.google.android.gms.xml",
+        "privapp-permissions-com.google.android.gms.xml",
+        "sysconfig-com.google.android.gms.xml",
+    ],
+}
+
+android_app_import {
+    name: "FakeStore",
+    apk: "FakeStore.apk",
+    presigned: true,
+    privileged: true,
+    product_specific: true,
+    dex_preopt: {
+        enabled: false,
+    },
+    optional_uses_libs: [
+        "androidx.window.extensions",
+        "androidx.window.sidecar",
+    ],
+    required: [
+        "default-permissions-com.android.vending.xml",
+        "privapp-permissions-com.android.vending.xml",
+    ],
+}
+
+prebuilt_etc {
+    name: "default-permissions-com.google.android.gms.xml",
+    src: "default-permissions-com.google.android.gms.xml",
+    sub_dir: "default-permissions",
+    product_specific: true,
+}
+
+prebuilt_etc {
+    name: "privapp-permissions-com.google.android.gms.xml",
+    src: "privapp-permissions-com.google.android.gms.xml",
+    sub_dir: "permissions",
+    product_specific: true,
+}
+
+prebuilt_etc {
+    name: "sysconfig-com.google.android.gms.xml",
+    src: "sysconfig-com.google.android.gms.xml",
+    sub_dir: "sysconfig",
+    product_specific: true,
+}
+
+prebuilt_etc {
+    name: "default-permissions-com.android.vending.xml",
+    src: "default-permissions-com.android.vending.xml",
+    sub_dir: "default-permissions",
+    product_specific: true,
+}
+
+prebuilt_etc {
+    name: "privapp-permissions-com.android.vending.xml",
+    src: "privapp-permissions-com.android.vending.xml",
+    sub_dir: "permissions",
+    product_specific: true,
+}

@@ -1,0 +1,44 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Type10 OS <noreply@type10.org>
+Date: Thu, 1 Jan 2026 12:00:00 +0000
+Subject: [PATCH] Add a switch for smart covers
+
+Android turns off the display when the lid switch closes if LID_BEHAVIOR is 1,
+but has no page for the setting. Show it on the display page, next to "Tap to
+sleep". The first boot sets it from config_lidControlsSleep.
+
+diff --git a/res/values/cm_strings.xml b/res/values/cm_strings.xml
+index a4c5fb9..323fba6 100644
+--- a/res/values/cm_strings.xml
++++ b/res/values/cm_strings.xml
+@@ -62,6 +62,12 @@
+     <string name="status_bar_double_tap_to_sleep_title">Tap to sleep</string>
+     <string name="status_bar_double_tap_to_sleep_summary">Double-tap on the status bar or lockscreen to turn off the display</string>
+ 
++    <!-- Smart cover -->
++    <string name="smart_cover_title">Smart cover</string>
++    <string name="smart_cover_summary">Turn off the display when the cover is closed</string>
++    <!-- List of synonyms for the smart cover setting, used to match in settings search -->
++    <string name="keywords_smart_cover">case, flip, lid, magnet, close, sleep, screen off</string>
++
+     <!-- High touch polling rate -->
+     <string name="high_touch_polling_rate_title">High touch polling rate</string>
+     <string name="high_touch_polling_rate_summary">Increase touchscreen polling rate</string>
+diff --git a/res/xml/display_settings.xml b/res/xml/display_settings.xml
+index 65fddf3..07f2ce0 100644
+--- a/res/xml/display_settings.xml
++++ b/res/xml/display_settings.xml
+@@ -261,6 +261,13 @@
+             android:defaultValue="@*lineageos.platform:bool/config_dt2sGestureEnabledByDefault"
+             settings:requiresConfig="@*lineageos.platform:bool/config_dt2sGestureAvailable" />
+ 
++        <!-- Smart cover. Writes LID_BEHAVIOR: 0 does nothing, 1 turns off the display -->
++        <lineageos.preference.GlobalSettingSwitchPreference
++            android:key="lid_behavior"
++            android:title="@string/smart_cover_title"
++            android:summary="@string/smart_cover_summary"
++            settings:keywords="@string/keywords_smart_cover" />
++
+         <lineageos.preference.LineageGlobalSettingSwitchPreference
+             android:key="wake_when_plugged_or_unplugged"
+             android:title="@string/wake_when_plugged_or_unplugged_title"

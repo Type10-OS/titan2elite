@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Type10 OS <noreply@type10.org>
+Date: Thu, 1 Jan 2026 12:00:00 +0000
+Subject: [PATCH] Redraw the display when it enters its low-power state
+
+From on to DOZE, SurfaceFlinger draws nothing until the content changes. With
+the always-on display that is the next minute. MediaTek's display driver sends
+no picture either: it switches the panel and skips the update of that commit.
+
+The panel of the Titan 2 Elite appears to need a picture after the switch, so
+redraw once, as from DOZE_SUSPEND to DOZE.
+---
+ services/surfaceflinger/SurfaceFlinger.cpp | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/services/surfaceflinger/SurfaceFlinger.cpp b/services/surfaceflinger/SurfaceFlinger.cpp
+index c3d4f48..6268bbe 100644
+--- a/services/surfaceflinger/SurfaceFlinger.cpp
++++ b/services/surfaceflinger/SurfaceFlinger.cpp
+@@ -6556,6 +6556,12 @@ SurfaceFlinger::setPhysicalDisplayPowerModeAsync(const sp<DisplayDevice>& displa
+                                                mScheduler->resyncToHardwareVsync(displayId,
+                                                                                  kAllowToEnable,
+                                                                                  activeMode.get());
++                                           } else if (mode == hal::PowerMode::DOZE &&
++                                                      displayId == mFrontInternalDisplayId) {
++                                               // A panel can need a new picture after it entered
++                                               // its low-power mode.
++                                               mVisibleRegionsDirty = true;
++                                               scheduleRepaint();
+                                            }
+                                        })};
+     } else if (mode == hal::PowerMode::DOZE_SUSPEND) {

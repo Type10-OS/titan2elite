@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and experiences
+    url: https://github.com/Type10-OS/titan2elite/discussions
+    about: Everything that is not a test report or a single fault

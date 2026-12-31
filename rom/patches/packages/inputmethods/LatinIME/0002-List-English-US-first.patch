@@ -1,0 +1,52 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Type10 OS <noreply@type10.org>
+Date: Thu, 1 Jan 2026 12:00:00 +0000
+Subject: [PATCH] List English (US) first
+
+The system takes the first subtype of a language when none fits the region.
+The subtype IDs do not change, so languages that were chosen by hand stay.
+---
+ java/res/xml/method.xml | 18 +++++++++---------
+ 1 file changed, 9 insertions(+), 9 deletions(-)
+
+diff --git a/java/res/xml/method.xml b/java/res/xml/method.xml
+index e93044e..dcfffec 100644
+--- a/java/res/xml/method.xml
++++ b/java/res/xml/method.xml
+@@ -115,20 +115,12 @@
+ <!-- Note: SupportTouchPositionCorrection extra value is obsolete and maintained for backward
+      compatibility. -->
+ <!-- If IME doesn't have an applicable subtype, the first subtype will be used as a default
+-     subtype.-->
++     subtype. English regions without their own subtype also get the first English one.-->
+ <input-method xmlns:android="http://schemas.android.com/apk/res/android"
+         android:settingsActivity="com.android.inputmethod.latin.settings.SettingsActivity"
+         android:isDefault="@bool/im_is_default"
+         android:supportsSwitchingToNextInputMethod="true"
+         android:supportsInlineSuggestions="true">
+-    <subtype android:icon="@drawable/ic_ime_switcher_dark"
+-            android:label="@string/subtype_generic"
+-            android:subtypeId="0xc9194f97"
+-            android:imeSubtypeLocale="en_AU"
+-            android:imeSubtypeMode="keyboard"
+-            android:imeSubtypeExtraValue="TrySuppressingImeSwitcher,AsciiCapable,SupportTouchPositionCorrection,EmojiCapable"
+-            android:isAsciiCapable="true"
+-    />
+     <subtype android:icon="@drawable/ic_ime_switcher_dark"
+             android:label="@string/subtype_en_US"
+             android:subtypeId="0xc9194f98"
+@@ -147,6 +139,14 @@
+             android:imeSubtypeExtraValue="TrySuppressingImeSwitcher,AsciiCapable,SupportTouchPositionCorrection,EmojiCapable"
+             android:isAsciiCapable="true"
+     />
++    <subtype android:icon="@drawable/ic_ime_switcher_dark"
++            android:label="@string/subtype_generic"
++            android:subtypeId="0xc9194f97"
++            android:imeSubtypeLocale="en_AU"
++            android:imeSubtypeMode="keyboard"
++            android:imeSubtypeExtraValue="TrySuppressingImeSwitcher,AsciiCapable,SupportTouchPositionCorrection,EmojiCapable"
++            android:isAsciiCapable="true"
++    />
+     <subtype android:icon="@drawable/ic_ime_switcher_dark"
+             android:label="@string/subtype_generic"
+             android:subtypeId="0x6f972360"

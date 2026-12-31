@@ -1,0 +1,31 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Type10 OS <noreply@type10.org>
+Date: Thu, 1 Jan 2026 12:00:00 +0000
+Subject: [PATCH] Keep a chosen preinstalled keyboard when the language changes
+
+A language change resets the current input method to a system default,
+unless it is a third-party app. Plektra is preinstalled but not marked as
+a default, so choosing a language in the setup wizard replaced it with the
+on-screen keyboard.
+
+Only reset input methods that are themselves system defaults.
+---
+diff --git a/services/core/java/com/android/server/inputmethod/InputMethodManagerService.java b/services/core/java/com/android/server/inputmethod/InputMethodManagerService.java
+index c7ba665..85ad0ae 100644
+--- a/services/core/java/com/android/server/inputmethod/InputMethodManagerService.java
++++ b/services/core/java/com/android/server/inputmethod/InputMethodManagerService.java
+@@ -1569,11 +1569,12 @@ public final class InputMethodManagerService implements IInputMethodManagerImpl.
+     @GuardedBy("ImfLock.class")
+     private void resetDefaultImeLocked(Context context, @UserIdInt int userId) {
+         final var bindingController = getInputMethodBindingController(userId);
+-        // Do not reset the default (current) IME when it is a 3rd-party IME
++        // Do not reset the default (current) IME when it is a 3rd-party IME, or a preinstalled one
++        // that is not a system default and so was chosen by the user or the device's settings
+         final String selectedImeId = bindingController.getSelectedImeId();
+         final InputMethodSettings settings = InputMethodSettingsRepository.get(userId);
+         final InputMethodInfo selectedImi = settings.getMethodMap().get(selectedImeId);
+-        if (selectedImi != null && !selectedImi.isSystem()) {
++        if (selectedImi != null && (!selectedImi.isSystem() || !selectedImi.isDefault(context))) {
+             return;
+         }
+         final List<InputMethodInfo> suitableImes = InputMethodInfoUtils.getDefaultEnabledImes(

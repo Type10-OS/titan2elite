@@ -1,0 +1,97 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Type10 OS <noreply@type10.org>
+Date: Thu, 1 Jan 2026 12:00:00 +0000
+Subject: [PATCH] Add a switch for the fingerprint unlock vibration
+
+Show FINGERPRINT_UNLOCK_VIBRATION_ENABLED on the vibration and haptics page of
+devices with a fingerprint sensor. Like the other switches there, it is
+disabled while vibration is off.
+---
+diff --git a/res/values/cm_strings.xml b/res/values/cm_strings.xml
+index 8b8d9ff..0657513 100644
+--- a/res/values/cm_strings.xml
++++ b/res/values/cm_strings.xml
+@@ -37,6 +37,10 @@
+     <string name="berry_black_theme_purpose" translatable="false">Whether the pure dark theme is enabled</string>
+     <string name="berry_black_theme_summary">Pure black background for dark theme</string>
+ 
++    <!-- Vibration and haptics: vibration of the lock screen for fingerprints -->
++    <string name="fingerprint_unlock_vibration_title">Fingerprint unlock vibration</string>
++    <string name="fingerprint_unlock_vibration_summary">Vibrate when a fingerprint is accepted or rejected</string>
++
+     <!-- Device Info screen. LineageOS legal. -->
+     <string name="lineagelicense_title">LineageOS legal</string>
+ 
+diff --git a/res/xml/accessibility_vibration_settings.xml b/res/xml/accessibility_vibration_settings.xml
+index 8aff39a..df96523 100644
+--- a/res/xml/accessibility_vibration_settings.xml
++++ b/res/xml/accessibility_vibration_settings.xml
+@@ -92,6 +92,14 @@
+             app:keywords="@string/keywords_keyboard_vibration"
+             app:controller="com.android.settings.accessibility.KeyboardVibrationIntensitySwitchPreferenceController"/>
+ 
++        <SwitchPreferenceCompat
++            android:key="toggle_fingerprint_unlock_vibration"
++            android:title="@string/fingerprint_unlock_vibration_title"
++            android:summary="@string/fingerprint_unlock_vibration_summary"
++            android:dependency="toggle_vibrate_on"
++            app:keywords="@string/keywords_touch_vibration"
++            app:controller="com.android.settings.accessibility.FingerprintUnlockVibrationPreferenceController"/>
++
+     </PreferenceCategory>
+ 
+ </PreferenceScreen>
+diff --git a/src/com/android/settings/accessibility/FingerprintUnlockVibrationPreferenceController.java b/src/com/android/settings/accessibility/FingerprintUnlockVibrationPreferenceController.java
+new file mode 100644
+index 0000000..7f90286
+--- /dev/null
++++ b/src/com/android/settings/accessibility/FingerprintUnlockVibrationPreferenceController.java
+@@ -0,0 +1,48 @@
++/*
++ * SPDX-FileCopyrightText: The Type10 OS authors
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.settings.accessibility;
++
++import static android.provider.Settings.Secure.FINGERPRINT_UNLOCK_VIBRATION_ENABLED;
++
++import static com.android.settings.accessibility.AccessibilityUtil.State.OFF;
++import static com.android.settings.accessibility.AccessibilityUtil.State.ON;
++
++import android.content.Context;
++import android.provider.Settings;
++
++import com.android.settings.R;
++import com.android.settings.Utils;
++import com.android.settings.core.TogglePreferenceController;
++
++/** Preference controller for the vibration when the lock screen reads a fingerprint. */
++public class FingerprintUnlockVibrationPreferenceController extends TogglePreferenceController {
++
++    public FingerprintUnlockVibrationPreferenceController(Context context, String preferenceKey) {
++        super(context, preferenceKey);
++    }
++
++    @Override
++    public int getAvailabilityStatus() {
++        return Utils.hasFingerprintHardware(mContext) ? AVAILABLE : UNSUPPORTED_ON_DEVICE;
++    }
++
++    @Override
++    public boolean isChecked() {
++        return Settings.Secure.getInt(mContext.getContentResolver(),
++                FINGERPRINT_UNLOCK_VIBRATION_ENABLED, ON) == ON;
++    }
++
++    @Override
++    public boolean setChecked(boolean isChecked) {
++        return Settings.Secure.putInt(mContext.getContentResolver(),
++                FINGERPRINT_UNLOCK_VIBRATION_ENABLED, isChecked ? ON : OFF);
++    }
++
++    @Override
++    public int getSliceHighlightMenuRes() {
++        return R.string.menu_key_accessibility;
++    }
++}

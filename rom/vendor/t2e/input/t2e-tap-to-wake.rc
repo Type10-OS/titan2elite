@@ -1,0 +1,5 @@
+# Double tap to wake (Settings > Display > Tap to wake). system_server sets the property; the
+# touchscreen driver then watches for the gesture while the display is off, and sends KEY_WAKEUP.
+# The driver ignores the file while the display is off.
+on property:sys.t2e.double_tap_to_wake=*
+    write /sys/devices/platform/soc/11013000.spi3/spi_master/spi3/spi3.0/fts_gesture_mode ${sys.t2e.double_tap_to_wake}

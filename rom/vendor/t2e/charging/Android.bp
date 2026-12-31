@@ -1,0 +1,19 @@
+// Charging control for LineageOS' Battery > Charging control page.
+cc_binary {
+    name: "t2e-chargingd",
+    srcs: ["service.cpp"],
+    init_rc: ["t2e-chargingd.rc"],
+    vintf_fragments: ["t2e-chargingd.xml"],
+    system_ext_specific: true,
+    shared_libs: [
+        "libbase",
+        "libbinder_ndk",
+        "liblog",
+    ],
+    // Linked in, so that the service needs no other new file.
+    static_libs: ["vendor.lineage.health-V2-ndk"],
+    cflags: [
+        "-Wall",
+        "-Werror",
+    ],
+}

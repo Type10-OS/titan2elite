@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="t2e.overlay.keyboard">
+    <overlay android:targetPackage="org.type10.keyboard" android:isStatic="true" android:priority="1" />
+    <application android:hasCode="false" />
+</manifest>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Format: namespace/key=value, see SimpleSettingsConfig BootReceiver.java.
+     Order matters: an input method has to be enabled before it is the default. -->
+<resources>
+    <string-array name="configs_first_boot_device" translatable="false">
+        <!-- The vendor model string is "Titan 2". -->
+        <item>global/device_name=Titan 2 Elite</item>
+        <!-- Keep gesture navigation but hide its bar; the keyboard has Back,
+             Home and Recents keys. -->
+        <item>lineage_system/navigation_bar_hint=0</item>
+        <!-- Usage statistics are opt-in; vendor/lineage turns them on. -->
+        <item>lineage_secure/stats_collection=0</item>
+        <!-- Lift to wake off: the sensor also fires while the phone is held. -->
+        <item>secure/wake_gesture_enabled=0</item>
+        <!-- Double tap to wake off; Android's default is on. -->
+        <item>secure/double_tap_to_wake=0</item>
+        <item>secure/enabled_input_methods=com.android.inputmethod.latin/.LatinIME:rocks.pkb.plektra/.inputmethod.PhysicalKeyboardInputMethodService</item>
+        <item>secure/default_input_method=rocks.pkb.plektra/.inputmethod.PhysicalKeyboardInputMethodService</item>
+    </string-array>
+</resources>

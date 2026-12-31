@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.t2e.keyboard">
+
+    <!-- Tall screen: the size of the picture, and its end after a restart. -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <application
+        android:icon="@drawable/ic_tall_screen"
+        android:label="@string/title"
+        android:supportsRtl="true">
+
+        <!-- Long press on the tile. -->
+        <activity
+            android:name=".TilePreferences"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
+            </intent-filter>
+        </activity>
+
+        <!-- Tall screen, offered in the editor of the quick settings, not there by default. -->
+        <service
+            android:name=".TallScreenTile"
+            android:exported="true"
+            android:icon="@drawable/ic_tall_screen"
+            android:label="@string/tall_screen"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
+        </service>
+        <!-- The same as the function of a key. -->
+        <receiver
+            android:name=".TallScreenTile$Toggle"
+            android:exported="true"
+            android:icon="@drawable/ic_tall_screen"
+            android:label="@string/tall_screen"
+            android:permission="android.permission.INJECT_EVENTS" />
+        <receiver
+            android:name=".TallScreenTile$Restore"
+            android:directBootAware="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Symbols printed on the keys, see keyboard_layouts.xml. The priority
+             keeps a layout chosen earlier in the list, so that it can be changed. -->
+        <receiver
+            android:name=".KeyboardLayouts"
+            android:exported="true">
+            <intent-filter android:priority="1">
+                <action android:name="android.hardware.input.action.QUERY_KEYBOARD_LAYOUTS" />
+            </intent-filter>
+            <meta-data
+                android:name="android.hardware.input.metadata.KEYBOARD_LAYOUTS"
+                android:resource="@xml/keyboard_layouts" />
+        </receiver>
+    </application>
+</manifest>

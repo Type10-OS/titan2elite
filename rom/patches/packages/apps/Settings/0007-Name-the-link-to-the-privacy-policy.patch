@@ -1,0 +1,35 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Type10 OS <noreply@type10.org>
+Date: Thu, 1 Jan 2026 12:00:00 +0000
+Subject: [PATCH] Name the link to the privacy policy
+
+ro.lineagelegal.url is the address of the privacy policy of the product, not of
+the legal page of LineageOS.
+
+diff --git a/res/values/cm_strings.xml b/res/values/cm_strings.xml
+index 0255d17..326c9af 100644
+--- a/res/values/cm_strings.xml
++++ b/res/values/cm_strings.xml
+@@ -48,6 +48,9 @@
+     <!-- Device Info screen. LineageOS legal. -->
+     <string name="lineagelicense_title">LineageOS legal</string>
+ 
++    <!-- Legal information. Opens the address in ro.lineagelegal.url. -->
++    <string name="privacy_policy_title">Privacy policy</string>
++
+     <!-- [CHAR LIMIT=NONE] Device Info screen. Countdown for user taps to enable development settings -->
+     <string name="show_dev_countdown_cm">{count, plural,
+       =1      {You are now # step away from enabling development settings.}
+diff --git a/src/com/android/settings/deviceinfo/legal/LegalSettingsScreen.kt b/src/com/android/settings/deviceinfo/legal/LegalSettingsScreen.kt
+index c7cb1a2..5ec05e8 100644
+--- a/src/com/android/settings/deviceinfo/legal/LegalSettingsScreen.kt
++++ b/src/com/android/settings/deviceinfo/legal/LegalSettingsScreen.kt
+@@ -64,7 +64,7 @@ open class LegalSettingsScreen : PreferenceScreenMixin {
+             +LineageLegalPreference(
+                 "lineage_license",
+                 R.string.terms_purpose,
+-                R.string.lineagelicense_title,
++                R.string.privacy_policy_title,
+             )
+             +LegalPreference(
+                 "terms",

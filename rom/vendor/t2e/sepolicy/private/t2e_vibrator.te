@@ -1,0 +1,14 @@
+# Open vibrator service (vendor/t2e/vibrator).
+type t2e_vibrator, domain, coredomain;
+type t2e_vibrator_exec, exec_type, file_type, system_file_type;
+
+init_daemon_domain(t2e_vibrator)
+
+# The stock policy also lets every vibrator service write to sysfs_leds, which
+# includes the display backlight.
+hal_server_domain(t2e_vibrator, hal_vibrator)
+binder_use(t2e_vibrator)
+
+# /sys/class/leds/vibrator is a link to the node of the regulator-vibrator driver.
+allow t2e_vibrator sysfs_leds:dir search;
+allow t2e_vibrator sysfs_leds:lnk_file read;

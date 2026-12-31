@@ -1,0 +1,7 @@
+# The stock camera provider hides cameras until the system has told agolddaemon
+# that it is not a generic image. cameraserver makes that call. Both types are
+# declared by the stock vendor policy.
+type hal_aidl_agolddaemon_service, service_manager_type;
+type hal_aidl_agolddaemon_default, domain;
+allow cameraserver hal_aidl_agolddaemon_service:service_manager find;
+binder_call(cameraserver, hal_aidl_agolddaemon_default)

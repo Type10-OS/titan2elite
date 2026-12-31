@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Peak and minimum refresh rate on the Display page; the panel has 60, 90
+         and 120 Hz. -->
+    <bool name="config_show_peak_refresh_rate_switch">true</bool>
+    <bool name="config_show_min_refresh_rate_switch">true</bool>
+
+    <!-- Aspect ratio of single apps: app default (0), 16:9 (4), 3:2 (5), 4:3 (3), narrowest
+         first. Left out on this display of 10:9: "Full screen", "Half screen", which is about
+         16:9, and "Device aspect ratio", which changes nothing in most apps. An empty entry
+         takes Android's own name for the value. -->
+    <string-array name="config_userAspectRatioOverrideEntries" translatable="false">
+        <item>@null</item>
+        <item>@null</item>
+        <item>@null</item>
+        <item>@null</item>
+    </string-array>
+    <integer-array name="config_userAspectRatioOverrideValues" translatable="false">
+        <item>0</item>
+        <item>4</item>
+        <item>5</item>
+        <item>3</item>
+    </integer-array>
+</resources>

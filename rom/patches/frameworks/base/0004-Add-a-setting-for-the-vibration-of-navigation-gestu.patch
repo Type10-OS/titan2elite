@@ -1,0 +1,111 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Type10 OS <noreply@type10.org>
+Date: Thu, 1 Jan 2026 12:00:00 +0000
+Subject: [PATCH] Add a setting for the vibration of navigation gestures
+
+Swiping back vibrates when the gesture arms and disarms. "Touch feedback"
+silences it, but also long presses, the dial pad, quick settings and more.
+
+Add Settings.Secure.NAVIGATION_GESTURE_VIBRATION_ENABLED, on when unset. When
+it is off, the back gesture is silent. Launcher3 reads it for its own swipes.
+---
+diff --git a/core/java/android/provider/Settings.java b/core/java/android/provider/Settings.java
+index a338c91..c5f7606 100644
+--- a/core/java/android/provider/Settings.java
++++ b/core/java/android/provider/Settings.java
+@@ -13206,6 +13206,13 @@ public final class Settings {
+         public static final String BACK_GESTURE_INSET_SCALE_RIGHT =
+                 "back_gesture_inset_scale_right";
+ 
++        /**
++         * Whether the device vibrates for navigation gestures (back, home and recent apps).
++         * @hide
++         */
++        public static final String NAVIGATION_GESTURE_VIBRATION_ENABLED =
++                "navigation_gesture_vibration_enabled";
++
+         /**
+          * Current provider of proximity-based sharing services.
+          * Default value in @string/config_defaultNearbySharingComponent.
+diff --git a/packages/SettingsProvider/src/android/provider/settings/backup/SecureSettings.java b/packages/SettingsProvider/src/android/provider/settings/backup/SecureSettings.java
+index 928bfb4..9da901f 100644
+--- a/packages/SettingsProvider/src/android/provider/settings/backup/SecureSettings.java
++++ b/packages/SettingsProvider/src/android/provider/settings/backup/SecureSettings.java
+@@ -203,6 +203,7 @@ public class SecureSettings {
+         Settings.Secure.THEME_CUSTOMIZATION_OVERLAY_PACKAGES,
+         Settings.Secure.BACK_GESTURE_INSET_SCALE_LEFT,
+         Settings.Secure.BACK_GESTURE_INSET_SCALE_RIGHT,
++        Settings.Secure.NAVIGATION_GESTURE_VIBRATION_ENABLED,
+         Settings.Secure.NAVIGATION_MODE,
+         Settings.Secure.SKIP_GESTURE_COUNT,
+         Settings.Secure.SKIP_TOUCH_COUNT,
+diff --git a/packages/SettingsProvider/src/android/provider/settings/validators/SecureSettingsValidators.java b/packages/SettingsProvider/src/android/provider/settings/validators/SecureSettingsValidators.java
+index c147e22..6d10543 100644
+--- a/packages/SettingsProvider/src/android/provider/settings/validators/SecureSettingsValidators.java
++++ b/packages/SettingsProvider/src/android/provider/settings/validators/SecureSettingsValidators.java
+@@ -315,6 +315,7 @@ public class SecureSettingsValidators {
+                 new InclusiveFloatRangeValidator(0.0f, Float.MAX_VALUE));
+         VALIDATORS.put(Secure.BACK_GESTURE_INSET_SCALE_RIGHT,
+                 new InclusiveFloatRangeValidator(0.0f, Float.MAX_VALUE));
++        VALIDATORS.put(Secure.NAVIGATION_GESTURE_VIBRATION_ENABLED, BOOLEAN_VALIDATOR);
+         VALIDATORS.put(Secure.AWARE_ENABLED, BOOLEAN_VALIDATOR);
+         VALIDATORS.put(Secure.SKIP_GESTURE_COUNT, NON_NEGATIVE_INTEGER_VALIDATOR);
+         VALIDATORS.put(Secure.SKIP_TOUCH_COUNT, NON_NEGATIVE_INTEGER_VALIDATOR);
+diff --git a/packages/SystemUI/src/com/android/systemui/navigationbar/gestural/BackPanelController.kt b/packages/SystemUI/src/com/android/systemui/navigationbar/gestural/BackPanelController.kt
+index 642f435..cd5a938 100644
+--- a/packages/SystemUI/src/com/android/systemui/navigationbar/gestural/BackPanelController.kt
++++ b/packages/SystemUI/src/com/android/systemui/navigationbar/gestural/BackPanelController.kt
+@@ -21,6 +21,8 @@ import android.graphics.Color
+ import android.graphics.Paint
+ import android.graphics.Point
+ import android.os.Handler
++import android.os.UserHandle
++import android.provider.Settings
+ import android.util.Log
+ import android.util.MathUtils
+ import android.view.Gravity
+@@ -666,10 +668,7 @@ constructor(
+     private fun setTriggerLongSwipe(enabled: Boolean) {
+         if (triggerLongSwipe != enabled) {
+             triggerLongSwipe = enabled
+-            vibratorHelper.performHapticFeedback(
+-                    mView,
+-                    HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE
+-            )
++            performActivatedHapticFeedback()
+             updateRestingArrowDimens()
+             // Whenever the trigger back state changes
+             // the existing translation animation should be cancelled
+@@ -1018,17 +1017,24 @@ constructor(
+     }
+ 
+     private fun performDeactivatedHapticFeedback() {
+-        vibratorHelper.performHapticFeedback(
+-            mView,
+-            HapticFeedbackConstants.GESTURE_THRESHOLD_DEACTIVATE,
+-        )
++        performHapticFeedback(HapticFeedbackConstants.GESTURE_THRESHOLD_DEACTIVATE)
+     }
+ 
+     private fun performActivatedHapticFeedback() {
+-        vibratorHelper.performHapticFeedback(
+-            mView,
+-            HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE,
+-        )
++        performHapticFeedback(HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE)
++    }
++
++    private fun performHapticFeedback(feedbackConstant: Int) {
++        val enabled =
++            Settings.Secure.getIntForUser(
++                mView.context.contentResolver,
++                Settings.Secure.NAVIGATION_GESTURE_VIBRATION_ENABLED,
++                1,
++                UserHandle.USER_CURRENT,
++            ) != 0
++        if (enabled) {
++            vibratorHelper.performHapticFeedback(mView, feedbackConstant)
++        }
+     }
+ 
+     private fun convertVelocityToAnimationFactor(

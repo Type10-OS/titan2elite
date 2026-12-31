@@ -1,0 +1,22 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Type10 OS <noreply@type10.org>
+Date: Thu, 1 Jan 2026 12:00:00 +0000
+Subject: [PATCH] config: allow a product to set the address of its legal page
+
+---
+ config/common_mobile.mk | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/config/common_mobile.mk b/config/common_mobile.mk
+index 83ad397..8cd9832 100644
+--- a/config/common_mobile.mk
++++ b/config/common_mobile.mk
+@@ -58,7 +58,7 @@ PRODUCT_COPY_FILES += \
+ 
+ # Legal
+ PRODUCT_PRODUCT_PROPERTIES += \
+-    ro.lineagelegal.url=https://lineageos.org/legal
++    ro.lineagelegal.url?=https://lineageos.org/legal
+ 
+ # Media
+ PRODUCT_PRODUCT_PROPERTIES += \

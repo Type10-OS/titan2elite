@@ -1,0 +1,55 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Type10 OS <noreply@type10.org>
+Date: Thu, 1 Jan 2026 12:00:00 +0000
+Subject: [PATCH] Aperture: hold SYSTEM_CAMERA to use system-only cameras
+
+Some camera HALs mark extra rear lenses as SYSTEM_CAMERA. The camera
+service hides those from apps without android.permission.SYSTEM_CAMERA,
+which needs a privileged app, the platform key or a role. Install Aperture
+as a privileged app and allowlist the permission.
+
+Nothing changes until config_enableAuxCameras is set.
+---
+diff --git a/app/Android.bp b/app/Android.bp
+index 973162b..1b28bd6 100644
+--- a/app/Android.bp
++++ b/app/Android.bp
+@@ -15,6 +15,8 @@ android_app {
+     manifest: "src/main/AndroidManifest.xml",
+ 
+     sdk_version: "37",
++    privileged: true,
++    privapp_allowlist: "org.lineageos.aperture.xml",
+     product_specific: true,
+ 
+     overrides: ["Camera2"],
+diff --git a/app/org.lineageos.aperture.xml b/app/org.lineageos.aperture.xml
+new file mode 100644
+index 0000000..960ef3b
+--- /dev/null
++++ b/app/org.lineageos.aperture.xml
+@@ -0,0 +1,10 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The Type10 OS authors
++     SPDX-License-Identifier: Apache-2.0
++-->
++<permissions>
++    <privapp-permissions package="org.lineageos.aperture">
++        <permission name="android.permission.SYSTEM_CAMERA"/>
++    </privapp-permissions>
++</permissions>
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index 639a85e..46f7fb8 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -22,6 +22,9 @@
+         android:name="android.permission.READ_EXTERNAL_STORAGE"
+         android:maxSdkVersion="28" />
+     <uses-permission android:name="android.permission.RECORD_AUDIO" />
++    <uses-permission
++        android:name="android.permission.SYSTEM_CAMERA"
++        tools:ignore="ProtectedPermissions" />
+     <uses-permission
+         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+         android:maxSdkVersion="28" />

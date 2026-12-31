@@ -1,0 +1,458 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Type10 OS <noreply@type10.org>
+Date: Thu, 1 Jan 2026 12:00:00 +0000
+Subject: [PATCH] Add a setting to dim the always-on display
+
+A panel can have a single fixed brightness in its low-power state, which is too
+bright for a dark room. SystemUI can already darken the picture with a scrim,
+but only with a light sensor made for the always-on display.
+
+Add Settings.Secure.DOZE_ALWAYS_ON_DIM, off when unset. When it is on, the scrim
+has at least the opacity of config_doze_dim_scrim_opacity, with or without such
+a sensor. A change applies at once, also while the display is locked.
+
+Pulses are not dimmed. The scrim is clickable in that state and lies above the
+notifications, so it would take the taps on them.
+
+ScrimController kept the previous opacity in the current ScrimState and could
+return to it. With a light sensor the next reading corrects that. Without one it
+would stay, so update the state together with the scrim.
+
+diff --git a/core/java/android/provider/Settings.java b/core/java/android/provider/Settings.java
+index c5f7606..06dfd4d 100644
+--- a/core/java/android/provider/Settings.java
++++ b/core/java/android/provider/Settings.java
+@@ -10894,6 +10894,15 @@ public final class Settings {
+         public static final String DOZE_ALWAYS_ON_WALLPAPER_ENABLED =
+                 "doze_always_on_wallpaper_enabled";
+ 
++        /**
++         * Whether the always-on display is dimmed.
++         * <p>
++         * Type: int (0 for false, 1 for true)
++         *
++         * @hide
++         */
++        public static final String DOZE_ALWAYS_ON_DIM = "doze_always_on_dim";
++
+         /**
+          * Whether to power down the display when no user activity is detected.
+          * <p>
+diff --git a/packages/SettingsProvider/src/android/provider/settings/backup/SecureSettings.java b/packages/SettingsProvider/src/android/provider/settings/backup/SecureSettings.java
+index 9da901f..75c7c16 100644
+--- a/packages/SettingsProvider/src/android/provider/settings/backup/SecureSettings.java
++++ b/packages/SettingsProvider/src/android/provider/settings/backup/SecureSettings.java
+@@ -133,6 +133,7 @@ public class SecureSettings {
+         Settings.Secure.POWER_MENU_LOCKED_SHOW_CONTENT,
+         Settings.Secure.DOZE_ENABLED,
+         Settings.Secure.DOZE_ALWAYS_ON,
++        Settings.Secure.DOZE_ALWAYS_ON_DIM,
+         Settings.Secure.DOZE_ALWAYS_ON_INACTIVITY_DETECTION,
+         Settings.Secure.DOZE_ALWAYS_ON_WALLPAPER_ENABLED,
+         Settings.Secure.DOZE_PICK_UP_GESTURE,
+diff --git a/packages/SettingsProvider/src/android/provider/settings/validators/SecureSettingsValidators.java b/packages/SettingsProvider/src/android/provider/settings/validators/SecureSettingsValidators.java
+index 6d10543..c9c3233 100644
+--- a/packages/SettingsProvider/src/android/provider/settings/validators/SecureSettingsValidators.java
++++ b/packages/SettingsProvider/src/android/provider/settings/validators/SecureSettingsValidators.java
+@@ -201,6 +201,7 @@ public class SecureSettingsValidators {
+         VALIDATORS.put(Secure.STATUS_BAR_SHOW_VIBRATE_ICON, BOOLEAN_VALIDATOR);
+         VALIDATORS.put(Secure.DOZE_ENABLED, BOOLEAN_VALIDATOR);
+         VALIDATORS.put(Secure.DOZE_ALWAYS_ON, BOOLEAN_VALIDATOR);
++        VALIDATORS.put(Secure.DOZE_ALWAYS_ON_DIM, BOOLEAN_VALIDATOR);
+         VALIDATORS.put(Secure.DOZE_ALWAYS_ON_INACTIVITY_DETECTION, BOOLEAN_VALIDATOR);
+         VALIDATORS.put(Secure.DOZE_ALWAYS_ON_WALLPAPER_ENABLED, BOOLEAN_VALIDATOR);
+         VALIDATORS.put(Secure.DOZE_PICK_UP_GESTURE, BOOLEAN_VALIDATOR);
+diff --git a/packages/SystemUI/res/values/config.xml b/packages/SystemUI/res/values/config.xml
+index 140bb80..cc870b7 100644
+--- a/packages/SystemUI/res/values/config.xml
++++ b/packages/SystemUI/res/values/config.xml
+@@ -350,6 +350,11 @@
+         <item>0</item> <!-- 4: SUN -->
+     </integer-array>
+ 
++    <!-- Doze: Opacity of the black scrim over AOD when DOZE_ALWAYS_ON_DIM is on.
++               Valid range is from 0 (transparent) to 255 (opaque). At a display gamma of 2.2, half
++               opacity leaves about a fifth of the light. -->
++    <integer name="config_doze_dim_scrim_opacity">128</integer>
++
+     <!-- Doze: whether the double tap sensor reports 2D touch coordinates -->
+     <bool name="doze_double_tap_reports_touch_coordinates">false</bool>
+ 
+diff --git a/packages/SystemUI/src/com/android/systemui/doze/DozeScreenBrightness.java b/packages/SystemUI/src/com/android/systemui/doze/DozeScreenBrightness.java
+index 59310bf..f4eb770 100644
+--- a/packages/SystemUI/src/com/android/systemui/doze/DozeScreenBrightness.java
++++ b/packages/SystemUI/src/com/android/systemui/doze/DozeScreenBrightness.java
+@@ -26,6 +26,7 @@ import android.annotation.SuppressLint;
+ import android.content.BroadcastReceiver;
+ import android.content.Context;
+ import android.content.Intent;
++import android.database.ContentObserver;
+ import android.hardware.Sensor;
+ import android.hardware.SensorEvent;
+ import android.hardware.SensorEventListener;
+@@ -53,6 +54,7 @@ import com.android.systemui.statusbar.phone.DozeParameters;
+ import com.android.systemui.statusbar.policy.DevicePostureController;
+ import com.android.systemui.util.kotlin.JavaAdapterKt;
+ import com.android.systemui.util.sensors.AsyncSensorManager;
++import com.android.systemui.util.settings.SecureSettings;
+ import com.android.systemui.util.settings.SystemSettings;
+ import com.android.systemui.wallpapers.domain.interactor.WallpaperInteractor;
+ 
+@@ -99,6 +101,8 @@ public class DozeScreenBrightness extends BroadcastReceiver implements DozeMachi
+     private final DevicePostureController mDevicePostureController;
+     private final DozeLog mDozeLog;
+     private final SystemSettings mSystemSettings;
++    private final SecureSettings mSecureSettings;
++    private final ContentObserver mDimSettingObserver;
+     private final WallpaperInteractor mWallpaperInteractor;
+     private final CoroutineScope mScope;
+     private Job mWallpaperSupportsAmbientModeJob = null;
+@@ -106,6 +110,7 @@ public class DozeScreenBrightness extends BroadcastReceiver implements DozeMachi
+     private final float[] mSensorToBrightness;
+     private final int[] mSensorToWallpaperScrimOpacity;
+     private final int[] mSensorToScrimOpacity;
++    private final int mDimScrimOpacity;
+     private final float mScreenBrightnessDim;
+ 
+     @DevicePostureController.DevicePostureInt
+@@ -114,6 +119,7 @@ public class DozeScreenBrightness extends BroadcastReceiver implements DozeMachi
+     private final float mDefaultDozeBrightness;
+     private boolean mPaused = false;
+     private boolean mScreenOff = false;
++    private boolean mDimmed = false;
+     private int mLastSensorValue = -1;
+     private DozeMachine.State mState = DozeMachine.State.UNINITIALIZED;
+ 
+@@ -139,6 +145,7 @@ public class DozeScreenBrightness extends BroadcastReceiver implements DozeMachi
+             DevicePostureController devicePostureController,
+             DozeLog dozeLog,
+             SystemSettings systemSettings,
++            SecureSettings secureSettings,
+             DisplayManager displayManager,
+             WallpaperInteractor wallpaperInteractor,
+             @Application CoroutineScope scope
+@@ -156,6 +163,13 @@ public class DozeScreenBrightness extends BroadcastReceiver implements DozeMachi
+         mHandler = handler;
+         mDozeLog = dozeLog;
+         mSystemSettings = systemSettings;
++        mSecureSettings = secureSettings;
++        mDimSettingObserver = new ContentObserver(handler) {
++            @Override
++            public void onChange(boolean selfChange) {
++                updateDimmed();
++            }
++        };
+         mWallpaperInteractor = wallpaperInteractor;
+         mScope = scope;
+ 
+@@ -177,6 +191,8 @@ public class DozeScreenBrightness extends BroadcastReceiver implements DozeMachi
+         mSensorToBrightness = sensorToBrightness;
+         mSensorToScrimOpacity = alwaysOnDisplayPolicy.dimmingScrimArray;
+         mSensorToWallpaperScrimOpacity = alwaysOnDisplayPolicy.wallpaperDimmingScrimArray;
++        mDimScrimOpacity = context.getResources().getInteger(
++                com.android.systemui.res.R.integer.config_doze_dim_scrim_opacity);
+ 
+         mDevicePostureController.addCallback(mDevicePostureCallback);
+     }
+@@ -184,8 +200,14 @@ public class DozeScreenBrightness extends BroadcastReceiver implements DozeMachi
+     @Override
+     public void transitionTo(DozeMachine.State oldState, DozeMachine.State newState) {
+         mState = newState;
++        if (newState != DozeMachine.State.FINISH) {
++            updateDimmed();
++        }
+         switch (newState) {
+             case INITIALIZED:
++                mSecureSettings.registerContentObserverForUserAsync(
++                        Settings.Secure.DOZE_ALWAYS_ON_DIM, mDimSettingObserver,
++                        UserHandle.USER_ALL);
+                 startListeningForWallpaperSupportsAmbientMode();
+                 resetBrightnessToDefault();
+                 break;
+@@ -214,6 +236,7 @@ public class DozeScreenBrightness extends BroadcastReceiver implements DozeMachi
+     }
+ 
+     private void onDestroy() {
++        mSecureSettings.unregisterContentObserverAsync(mDimSettingObserver);
+         stopListeningForWallpaperSupportsAmbientMode();
+         setLightSensorEnabled(false);
+         mDevicePostureController.removeCallback(mDevicePostureCallback);
+@@ -249,7 +272,7 @@ public class DozeScreenBrightness extends BroadcastReceiver implements DozeMachi
+             int scrimOpacity = -1;
+             int wallpaperScrimOpacity = -1;
+             if (!isLightSensorPresent()) {
+-                // No light sensor, scrims are always transparent.
++                // No light sensor, scrims are transparent unless dimmed.
+                 scrimOpacity = 0;
+                 wallpaperScrimOpacity = 0;
+             } else if (brightnessReady) {
+@@ -258,7 +281,7 @@ public class DozeScreenBrightness extends BroadcastReceiver implements DozeMachi
+                 wallpaperScrimOpacity = computeWallpaperScrimOpacity(sensorValue);
+             }
+             if (scrimOpacity >= 0) {
+-                mDozeHost.setAodDimmingScrim(scrimOpacity / 255f);
++                mDozeHost.setAodDimmingScrim(max(scrimOpacity, getDimScrimOpacity()) / 255f);
+             }
+             if (wallpaperScrimOpacity >= 0) {
+                 mDozeHost.setAodWallpaperDimmingScrim(wallpaperScrimOpacity / 255f);
+@@ -325,7 +348,7 @@ public class DozeScreenBrightness extends BroadcastReceiver implements DozeMachi
+     private void resetBrightnessToDefault() {
+         mDozeService.setDozeScreenBrightness(clampToDimBrightnessForScreenOff(
+                 clampToUserSettingOrAutoBrightness(mDefaultDozeBrightness)));
+-        mDozeHost.setAodDimmingScrim(0f);
++        mDozeHost.setAodDimmingScrim(getDimScrimOpacity() / 255f);
+         mDozeHost.setAodWallpaperDimmingScrim(0f);
+     }
+ 
+@@ -391,6 +414,21 @@ public class DozeScreenBrightness extends BroadcastReceiver implements DozeMachi
+         }
+     }
+ 
++    private int getDimScrimOpacity() {
++        return mDimmed ? mDimScrimOpacity : 0;
++    }
++
++    private void updateDimmed() {
++        // Pulses stay clear: outside of AOD the scrim takes the touches meant for a notification.
++        final boolean pulsing = mState.staysAwake() && !mState.isAlwaysOn();
++        final boolean dimmed = !pulsing && mSecureSettings.getIntForUser(
++                Settings.Secure.DOZE_ALWAYS_ON_DIM, 0, UserHandle.USER_CURRENT) != 0;
++        if (mDimmed != dimmed) {
++            mDimmed = dimmed;
++            updateBrightnessAndReady(true /* force */);
++        }
++    }
++
+     private void setPaused(boolean paused) {
+         if (mPaused != paused) {
+             mPaused = paused;
+@@ -441,6 +479,7 @@ public class DozeScreenBrightness extends BroadcastReceiver implements DozeMachi
+         idpw.println("screenBrightnessDim=" + mScreenBrightnessDim);
+         idpw.println("mDefaultDozeBrightness=" + mDefaultDozeBrightness);
+         idpw.println("mLastSensorValue=" + mLastSensorValue);
++        idpw.println("mDimmed=" + mDimmed);
+     }
+ 
+     private final DevicePostureController.Callback mDevicePostureCallback =
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java
+index 433bccf..2c72f3d 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/ScrimController.java
+@@ -1250,13 +1250,15 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
+      * device is dozing when the light sensor is on.
+      */
+     public void setAodFrontScrimAlpha(float alpha) {
++        ScrimState.AOD.setAodFrontScrimAlpha(alpha);
++        ScrimState.PULSING.setAodFrontScrimAlpha(alpha);
++
+         if (mInFrontAlpha != alpha && shouldUpdateFrontScrimAlpha()) {
++            // Update the state as well, applyState() takes the opacity from there
++            mState.prepare(mState);
+             mInFrontAlpha = alpha;
+             updateScrims();
+         }
+-
+-        ScrimState.AOD.setAodFrontScrimAlpha(alpha);
+-        ScrimState.PULSING.setAodFrontScrimAlpha(alpha);
+     }
+ 
+     private boolean shouldUpdateFrontScrimAlpha() {
+diff --git a/packages/SystemUI/tests/src/com/android/systemui/doze/DozeScreenBrightnessTest.java b/packages/SystemUI/tests/src/com/android/systemui/doze/DozeScreenBrightnessTest.java
+index f72a694..b8bdf0e 100644
+--- a/packages/SystemUI/tests/src/com/android/systemui/doze/DozeScreenBrightnessTest.java
++++ b/packages/SystemUI/tests/src/com/android/systemui/doze/DozeScreenBrightnessTest.java
+@@ -34,9 +34,11 @@ import static org.junit.Assert.assertNotEquals;
+ import static org.junit.Assert.assertNotSame;
+ import static org.junit.Assert.assertTrue;
+ import static org.mockito.ArgumentMatchers.any;
++import static org.mockito.ArgumentMatchers.anyFloat;
+ import static org.mockito.ArgumentMatchers.anyInt;
+ import static org.mockito.ArgumentMatchers.eq;
+ import static org.mockito.Mockito.doAnswer;
++import static org.mockito.Mockito.never;
+ import static org.mockito.Mockito.reset;
+ import static org.mockito.Mockito.verify;
+ import static org.mockito.Mockito.when;
+@@ -65,6 +67,7 @@ import com.android.systemui.util.concurrency.FakeExecutor;
+ import com.android.systemui.util.concurrency.FakeThreadFactory;
+ import com.android.systemui.util.sensors.AsyncSensorManager;
+ import com.android.systemui.util.sensors.FakeSensorManager;
++import com.android.systemui.util.settings.FakeSettings;
+ import com.android.systemui.util.settings.SystemSettings;
+ import com.android.systemui.util.time.FakeSystemClock;
+ 
+@@ -109,6 +112,7 @@ public class DozeScreenBrightnessTest extends SysuiTestCase {
+     SystemSettings mSystemSettings;
+     @Mock
+     DisplayManager mDisplayManager;
++    private final FakeSettings mSecureSettings = new FakeSettings();
+     private KosmosJavaAdapter mKosmos;
+     private final FakeExecutor mFakeExecutor = new FakeExecutor(new FakeSystemClock());
+     private final FakeThreadFactory mFakeThreadFactory = new FakeThreadFactory(mFakeExecutor);
+@@ -158,6 +162,7 @@ public class DozeScreenBrightnessTest extends SysuiTestCase {
+                 mDevicePostureController,
+                 mDozeLog,
+                 mSystemSettings,
++                mSecureSettings,
+                 mDisplayManager,
+                 mKosmos.getWallpaperInteractor(),
+                 mKosmos.getTestScope());
+@@ -307,6 +312,7 @@ public class DozeScreenBrightnessTest extends SysuiTestCase {
+                 mDevicePostureController,
+                 mDozeLog,
+                 mSystemSettings,
++                mSecureSettings,
+                 mDisplayManager,
+                 mKosmos.getWallpaperInteractor(),
+                 mKosmos.getTestScope()
+@@ -320,6 +326,80 @@ public class DozeScreenBrightnessTest extends SysuiTestCase {
+         verify(mDozeHost).setAodDimmingScrim(eq(0f));
+     }
+ 
++    @Test
++    public void dimmedAod_withoutLightSensor_dimsAodButNotPulses() {
++        final float dimmed = mContext.getResources().getInteger(
++                com.android.systemui.res.R.integer.config_doze_dim_scrim_opacity) / 255f;
++        setDimSetting(1);
++        mScreen = createWithoutLightSensor();
++
++        mScreen.transitionTo(UNINITIALIZED, INITIALIZED);
++        mScreen.transitionTo(INITIALIZED, DOZE_AOD);
++        verify(mDozeHost, never()).setAodDimmingScrim(eq(0f));
++
++        reset(mDozeHost);
++        mScreen.transitionTo(DOZE_AOD, DOZE_REQUEST_PULSE);
++        mScreen.transitionTo(DOZE_REQUEST_PULSE, DOZE_PULSING);
++        verify(mDozeHost).setAodDimmingScrim(eq(0f));
++
++        reset(mDozeHost);
++        mScreen.transitionTo(DOZE_PULSING, DOZE_PULSE_DONE);
++        mScreen.transitionTo(DOZE_PULSE_DONE, DOZE_AOD);
++        verify(mDozeHost).setAodDimmingScrim(eq(dimmed));
++
++        // Leaving DOZE updates the scrim as well, and must keep it
++        mScreen.transitionTo(DOZE_AOD, DOZE);
++        reset(mDozeHost);
++        mScreen.transitionTo(DOZE, DOZE_AOD);
++        verify(mDozeHost).setAodDimmingScrim(eq(dimmed));
++    }
++
++    @Test
++    public void dimSettingChangesInAod_updatesScrimUntilFinished() {
++        final float dimmed = mContext.getResources().getInteger(
++                com.android.systemui.res.R.integer.config_doze_dim_scrim_opacity) / 255f;
++        mScreen = createWithoutLightSensor();
++        mScreen.transitionTo(UNINITIALIZED, INITIALIZED);
++        mScreen.transitionTo(INITIALIZED, DOZE_AOD);
++        reset(mDozeHost);
++
++        setDimSetting(1);
++        verify(mDozeHost).setAodDimmingScrim(eq(dimmed));
++
++        setDimSetting(0);
++        verify(mDozeHost).setAodDimmingScrim(eq(0f));
++
++        mScreen.transitionTo(DOZE_AOD, FINISH);
++        reset(mDozeHost);
++        setDimSetting(1);
++        verify(mDozeHost, never()).setAodDimmingScrim(anyFloat());
++    }
++
++    private void setDimSetting(int value) {
++        mSecureSettings.putIntForUser(Settings.Secure.DOZE_ALWAYS_ON_DIM, value,
++                UserHandle.USER_CURRENT);
++    }
++
++    private DozeScreenBrightness createWithoutLightSensor() {
++        return new DozeScreenBrightness(
++                mContext,
++                mServiceFake,
++                mSensorManager,
++                new Optional[] {Optional.empty()} /* sensor */,
++                mDozeHost,
++                null /* handler */,
++                mAlwaysOnDisplayPolicy,
++                mWakefulnessLifecycle,
++                mDozeParameters,
++                mDevicePostureController,
++                mDozeLog,
++                mSystemSettings,
++                mSecureSettings,
++                mDisplayManager,
++                mKosmos.getWallpaperInteractor(),
++                mKosmos.getTestScope());
++    }
++
+     @Test
+     public void testScreenOffAfterPulsing_pausesLightSensor() {
+         mScreen.transitionTo(UNINITIALIZED, INITIALIZED);
+@@ -349,6 +429,7 @@ public class DozeScreenBrightnessTest extends SysuiTestCase {
+                 mDevicePostureController,
+                 mDozeLog,
+                 mSystemSettings,
++                mSecureSettings,
+                 mDisplayManager,
+                 mKosmos.getWallpaperInteractor(),
+                 mKosmos.getTestScope()
+@@ -385,6 +466,7 @@ public class DozeScreenBrightnessTest extends SysuiTestCase {
+                 mDevicePostureController,
+                 mDozeLog,
+                 mSystemSettings,
++                mSecureSettings,
+                 mDisplayManager,
+                 mKosmos.getWallpaperInteractor(),
+                 mKosmos.getTestScope()
+@@ -429,6 +511,7 @@ public class DozeScreenBrightnessTest extends SysuiTestCase {
+                 mDevicePostureController,
+                 mDozeLog,
+                 mSystemSettings,
++                mSecureSettings,
+                 mDisplayManager,
+                 mKosmos.getWallpaperInteractor(),
+                 mKosmos.getTestScope()
+@@ -476,6 +559,7 @@ public class DozeScreenBrightnessTest extends SysuiTestCase {
+                 mDevicePostureController,
+                 mDozeLog,
+                 mSystemSettings,
++                mSecureSettings,
+                 mDisplayManager,
+                 mKosmos.getWallpaperInteractor(),
+                 mKosmos.getTestScope()
+@@ -731,6 +815,7 @@ public class DozeScreenBrightnessTest extends SysuiTestCase {
+                 mDevicePostureController,
+                 mDozeLog,
+                 mSystemSettings,
++                mSecureSettings,
+                 mDisplayManager,
+                 mKosmos.getWallpaperInteractor(),
+                 mKosmos.getTestScope()
+diff --git a/packages/SystemUI/tests/src/com/android/systemui/statusbar/phone/ScrimControllerTest.java b/packages/SystemUI/tests/src/com/android/systemui/statusbar/phone/ScrimControllerTest.java
+index 114e75a..b43985e 100644
+--- a/packages/SystemUI/tests/src/com/android/systemui/statusbar/phone/ScrimControllerTest.java
++++ b/packages/SystemUI/tests/src/com/android/systemui/statusbar/phone/ScrimControllerTest.java
+@@ -538,6 +538,25 @@ public class ScrimControllerTest extends SysuiTestCase {
+         mScrimController.setAodFrontScrimAlpha(0f);
+     }
+ 
++    @Test
++    public void setAodFrontScrimAlpha_keptByLaterUpdatesInSameState() {
++        mScrimController.legacyTransitionTo(ScrimState.AOD);
++        mScrimController.setAodFrontScrimAlpha(0.5f);
++        mScrimController.setOccludeAnimationPlaying(false);
++        finishAnimationsImmediately();
++        assertScrimAlpha(Map.of(
++                mScrimInFront, SEMI_TRANSPARENT,
++                mScrimBehind, TRANSPARENT));
++
++        mScrimController.legacyTransitionTo(ScrimState.PULSING);
++        mScrimController.setAodFrontScrimAlpha(0f);
++        mScrimController.setOccludeAnimationPlaying(false);
++        finishAnimationsImmediately();
++        assertScrimAlpha(Map.of(
++                mScrimInFront, TRANSPARENT,
++                mScrimBehind, TRANSPARENT));
++    }
++
+     @Test
+     public void transitionToKeyguardBouncer() {
+         mScrimController.legacyTransitionTo(BOUNCER);

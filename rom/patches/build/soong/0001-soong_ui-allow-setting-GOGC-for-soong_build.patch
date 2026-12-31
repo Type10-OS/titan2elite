@@ -1,0 +1,26 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Type10 OS <noreply@type10.org>
+Date: Thu, 1 Jan 2026 12:00:00 +0000
+Subject: [PATCH] soong_ui: allow setting GOGC for soong_build
+
+soong_build needs much memory with Go's default garbage collection.
+SOONG_BUILD_GOGC trades time for memory.
+---
+ ui/build/soong.go | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/ui/build/soong.go b/ui/build/soong.go
+index 4521b4a..4860bd1 100644
+--- a/ui/build/soong.go
++++ b/ui/build/soong.go
+@@ -230,6 +230,10 @@ func (pb PrimaryBuilderFactory) primaryBuilderInvocation(config Config) bootstra
+ 		// https://github.com/golang/proposal/blob/master/design/24543-non-cooperative-preemption.md
+ 		invocationEnv["GODEBUG"] = "asyncpreemptoff=1"
+ 	}
++	// soong_build runs with an empty environment, so GOGC has to be passed explicitly.
++	if gogc := os.Getenv("SOONG_BUILD_GOGC"); gogc != "" {
++		invocationEnv["GOGC"] = gogc
++	}
+ 
+ 	var allArgs []string
+ 	allArgs = append(allArgs, pb.specificArgs...)

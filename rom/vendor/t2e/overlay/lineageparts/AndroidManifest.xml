@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="t2e.overlay.lineageparts">
+    <overlay android:targetPackage="org.lineageos.lineageparts" android:isStatic="true" android:priority="1"
+        android:resourcesMap="@xml/overlays" />
+    <application android:hasCode="false" />
+</manifest>

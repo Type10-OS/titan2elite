@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A tall picture between the sides of a wide display. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M9,3h6a2,2 0 0 1 2,2v14a2,2 0 0 1 -2,2h-6a2,2 0 0 1 -2,-2v-14a2,2 0 0 1 2,-2zM9,5v14h6v-14z" />
+    <path
+        android:pathData="M3,6v12M21,6v12"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="2" />
+</vector>

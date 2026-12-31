@@ -1,0 +1,17 @@
+// Fetched by ../fetch-prebuilts.sh; its dex files and libraries are stored
+// uncompressed and aligned, so it is installed unchanged.
+// Signed by its developers, so their updates keep installing.
+android_app_import {
+    name: "Plektra",
+    apk: "Plektra.apk",
+    presigned: true,
+    preprocessed: true,
+    product_specific: true,
+    optional_uses_libs: [
+        "androidx.window.extensions",
+        "androidx.window.sidecar",
+    ],
+    dex_preopt: {
+        enabled: false,
+    },
+}

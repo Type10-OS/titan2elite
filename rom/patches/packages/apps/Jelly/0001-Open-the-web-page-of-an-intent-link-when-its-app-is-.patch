@@ -1,0 +1,149 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Type10 OS <noreply@type10.org>
+Date: Thu, 1 Jan 2026 12:00:00 +0000
+Subject: [PATCH] Open the web page of an intent link when its app is missing
+
+An intent link can name a web page for phones without its app, in the
+extra browser_fallback_url. Jelly ignored it, looked for the app in a
+store and, without a store either, let the WebView load the link itself.
+That always ends in "Web page not available" with the error
+ERR_UNKNOWN_URL_SCHEME.
+
+Never pass an intent link on to the WebView. Try the app, then the web
+page of the link if it is http or https, then the store. Private tabs do
+not start apps and go to the web page at once. Starting the app instead
+of asking for it first also finds installed apps that Jelly cannot see.
+---
+ .../org/lineageos/jelly/webview/WebClient.kt  | 91 +++++++++++++------
+ 1 file changed, 63 insertions(+), 28 deletions(-)
+
+diff --git a/app/src/main/java/org/lineageos/jelly/webview/WebClient.kt b/app/src/main/java/org/lineageos/jelly/webview/WebClient.kt
+index 21dc229..95ca09e 100644
+--- a/app/src/main/java/org/lineageos/jelly/webview/WebClient.kt
++++ b/app/src/main/java/org/lineageos/jelly/webview/WebClient.kt
+@@ -22,6 +22,7 @@ import android.text.TextUtils
+ import android.view.LayoutInflater
+ import android.webkit.HttpAuthHandler
+ import android.webkit.SslErrorHandler
++import android.webkit.URLUtil
+ import android.webkit.WebResourceRequest
+ import android.webkit.WebView
+ import android.webkit.WebViewClient
+@@ -83,6 +84,10 @@ internal class WebClient(
+         if (request.isForMainFrame) {
+             val webViewExt = view as WebViewExt
+             val url = request.url.toString()
++            if (url.startsWith("intent:", ignoreCase = true)) {
++                openIntentUrl(webViewExt, url)
++                return true
++            }
+             val needsLookup = (request.hasGesture()
+                     || !TextUtils.equals(url, webViewExt.lastLoadedUrl))
+             if (!webViewExt.isIncognito
+@@ -128,43 +133,69 @@ internal class WebClient(
+             .show()
+     }
+ 
+-    private fun startActivityForUrl(view: WebView, url: String): Boolean {
+-        val context = view.context
+-        var intent = try {
+-            Intent.parseUri(url, Intent.URI_INTENT_SCHEME)
++    /**
++     * Opens the app that an intent link asks for. Without that app, opens the web page that the
++     * link names for this case, or else looks for the app in a store.
++     */
++    private fun openIntentUrl(view: WebViewExt, url: String) {
++        val intent = parseUrl(url) ?: return
++        if (!view.isIncognito && startActivity(view.context, intent)) {
++            return
++        }
++        val fallbackUrl = intent.getStringExtra(EXTRA_BROWSER_FALLBACK_URL)
++        if (URLUtil.isNetworkUrl(fallbackUrl)) {
++            view.followUrl(fallbackUrl!!)
++            return
++        }
++        val storeIntent = intent.getPackage()?.let {
++            Intent(Intent.ACTION_VIEW, Uri.parse("market://search?q=pname:$it"))
++                .addCategory(Intent.CATEGORY_BROWSABLE)
++        }
++        if (view.isIncognito || storeIntent == null || !startActivity(view.context, storeIntent)) {
++            showNoActivityFound(view)
++        }
++    }
++
++    private fun parseUrl(url: String): Intent? {
++        return try {
++            Intent.parseUri(url, Intent.URI_INTENT_SCHEME).apply {
++                addCategory(Intent.CATEGORY_BROWSABLE)
++                component = null
++                selector = null
++            }
+         } catch (ex: URISyntaxException) {
+-            return false
++            null
+         }
+-        intent.addCategory(Intent.CATEGORY_BROWSABLE)
+-        intent.component = null
+-        intent.selector = null
++    }
++
++    private fun startActivity(context: Context, intent: Intent): Boolean {
++        return try {
++            context.startActivity(intent)
++            true
++        } catch (e: ActivityNotFoundException) {
++            false
++        }
++    }
++
++    private fun showNoActivityFound(view: WebView) {
++        Snackbar.make(
++            view, view.context.getString(R.string.error_no_activity_found),
++            Snackbar.LENGTH_LONG
++        ).show()
++    }
++
++    private fun startActivityForUrl(view: WebView, url: String): Boolean {
++        val context = view.context
++        var intent = parseUrl(url) ?: return false
+         val m = UrlUtils.ACCEPTED_URI_SCHEMA.matcher(url)
+         if (m.matches()) {
+             // If there only are browsers for this URL, handle it ourselves
+             intent = makeHandlerChooserIntent(context, intent, url) ?: return false
+-        } else {
+-            val packageName = intent.getPackage()
+-            val resolveInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+-                context.packageManager.resolveActivity(intent, ResolveInfoFlags.of(0))
+-            } else {
+-                context.packageManager.resolveActivity(intent, 0)
+-            }
+-            if (packageName != null && resolveInfo == null) {
+-                // Explicit intent, but app is not installed - try to redirect to Play Store
+-                val storeUri = Uri.parse("market://search?q=pname:$packageName")
+-                intent = Intent(Intent.ACTION_VIEW, storeUri)
+-                    .addCategory(Intent.CATEGORY_BROWSABLE)
+-            }
+         }
+-        try {
+-            context.startActivity(intent)
++        if (startActivity(context, intent)) {
+             return true
+-        } catch (e: ActivityNotFoundException) {
+-            Snackbar.make(
+-                view, context.getString(R.string.error_no_activity_found),
+-                Snackbar.LENGTH_LONG
+-            ).show()
+         }
++        showNoActivityFound(view)
+         return false
+     }
+ 
+@@ -223,4 +254,8 @@ internal class WebClient(
+         chooserIntent.putExtra(Intent.EXTRA_CHOOSER_REFINEMENT_INTENT_SENDER, pi.intentSender)
+         return chooserIntent
+     }
++
++    companion object {
++        private const val EXTRA_BROWSER_FALLBACK_URL = "browser_fallback_url"
++    }
+ }

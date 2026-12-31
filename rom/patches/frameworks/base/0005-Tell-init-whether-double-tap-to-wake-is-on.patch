@@ -1,0 +1,58 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Type10 OS <noreply@type10.org>
+Date: Thu, 1 Jan 2026 12:00:00 +0000
+Subject: [PATCH] Tell init whether double tap to wake is on
+
+Android passes the setting to the power HAL only. The one of the stock vendor
+logs the mode and does nothing, while the touchscreen driver of the Titan 2
+Elite takes the switch through a file.
+
+If config_supportDoubleTapWake is true, set sys.t2e.double_tap_to_wake to 1 or
+0 when the setting is read and when it changes. An init file does the rest
+(vendor/t2e/input).
+---
+ .../server/power/PowerManagerService.java       | 17 +++++++++++++++++
+ 1 file changed, 17 insertions(+)
+
+diff --git a/services/core/java/com/android/server/power/PowerManagerService.java b/services/core/java/com/android/server/power/PowerManagerService.java
+index fe8447b..4e08aa9 100644
+--- a/services/core/java/com/android/server/power/PowerManagerService.java
++++ b/services/core/java/com/android/server/power/PowerManagerService.java
+@@ -286,6 +286,10 @@ public final class PowerManagerService extends SystemService
+     // System Property indicating that retail demo mode is currently enabled.
+     private static final String SYSTEM_PROPERTY_RETAIL_DEMO_ENABLED = "sys.retaildemo.enabled";
+ 
++    // System property that tells init whether double tap to wake is on: 1 or 0. For a touchscreen
++    // that the power HAL does not switch.
++    private static final String SYSTEM_PROPERTY_DOUBLE_TAP_TO_WAKE = "sys.t2e.double_tap_to_wake";
++
+     // System property for last reboot reason
+     private static final String SYSTEM_PROPERTY_REBOOT_REASON = "sys.boot.reason";
+ 
+@@ -1428,6 +1432,18 @@ public final class PowerManagerService extends SystemService
+         }
+     }
+ 
++    private void publishDoubleTapWake(String value) {
++        // The property outlives a restart of the system server.
++        if (value.equals(mSystemProperties.get(SYSTEM_PROPERTY_DOUBLE_TAP_TO_WAKE, null))) {
++            return;
++        }
++        try {
++            mSystemProperties.set(SYSTEM_PROPERTY_DOUBLE_TAP_TO_WAKE, value);
++        } catch (RuntimeException e) {
++            Slog.w(TAG, "Could not set " + SYSTEM_PROPERTY_DOUBLE_TAP_TO_WAKE, e);
++        }
++    }
++
+     private void onFlip(boolean isFaceDown) {
+         long millisUntilNormalTimeout = 0;
+         final long currentTime = mClock.uptimeMillis();
+@@ -1809,6 +1825,7 @@ public final class PowerManagerService extends SystemService
+                 mDoubleTapWakeEnabled = doubleTapWakeEnabled;
+                 mNativeWrapper.nativeSetPowerMode(Mode.DOUBLE_TAP_TO_WAKE, mDoubleTapWakeEnabled);
+             }
++            publishDoubleTapWake(doubleTapWakeEnabled ? "1" : "0");
+         }
+ 
+         final String retailDemoValue = UserManager.isDeviceInDemoMode(mContext) ? "1" : "0";

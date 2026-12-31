@@ -1,0 +1,14 @@
+# The script has until early-boot, which comes before the audio HAL (class hal). If it has
+# written no file by then, the mount fails and the vendor's table stays.
+on post-fs
+    mkdir /mnt/t2e 0755 system system
+    start t2e-call-volume
+
+on early-boot
+    mount none /mnt/t2e/SpeechVol_AudioParam.xml /vendor/etc/audio_param/SpeechVol_AudioParam.xml bind
+
+service t2e-call-volume /system_ext/bin/t2e-call-volume /mnt/t2e
+    user system
+    group system
+    oneshot
+    disabled

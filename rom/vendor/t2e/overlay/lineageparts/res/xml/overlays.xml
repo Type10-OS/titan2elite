@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Names the programmable key, "Search button" in LineageOS, on the Buttons page.
+     The text has to stand here: a string resource would not replace the
+     translations. -->
+<overlay>
+    <item target="string/hardware_keys_assist_key_title" value="Programmable key" />
+</overlay>

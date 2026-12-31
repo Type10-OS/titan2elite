@@ -1,0 +1,188 @@
+# SPDX-License-Identifier: MIT
+#
+# The letters of TitanKey.kcm. Android puts this layout over that one, so typing does
+# not change; without the letters, the preview in Settings shows symbols the keys lack.
+
+type OVERLAY
+
+key Q {
+    base: 'q'
+    label, shift, capslock: 'Q'
+    alt: '0'
+    shift+alt, capslock+alt: none
+}
+
+key W {
+    base: 'w'
+    label, shift, capslock: 'W'
+    alt: '1'
+    shift+alt, capslock+alt: none
+}
+
+key E {
+    base: 'e'
+    label, shift, capslock: 'E'
+    alt: '2'
+    shift+alt, capslock+alt: none
+}
+
+key R {
+    base: 'r'
+    label, shift, capslock: 'R'
+    alt: '3'
+    shift+alt, capslock+alt: none
+}
+
+key T {
+    base: 't'
+    label, shift, capslock: 'T'
+    alt: '('
+    shift+alt, capslock+alt: none
+}
+
+key Y {
+    base: 'y'
+    label, shift, capslock: 'Y'
+    alt: ')'
+    shift+alt, capslock+alt: none
+}
+
+key U {
+    base: 'u'
+    label, shift, capslock: 'U'
+    alt: '_'
+    shift+alt, capslock+alt: none
+}
+
+key I {
+    base: 'i'
+    label, shift, capslock: 'I'
+    alt: '-'
+    shift+alt, capslock+alt: none
+}
+
+key O {
+    base: 'o'
+    label, shift, capslock: 'O'
+    alt: '+'
+    shift+alt, capslock+alt: none
+}
+
+key P {
+    base: 'p'
+    label, shift, capslock: 'P'
+    alt: '@'
+    shift+alt, capslock+alt: none
+}
+
+key A {
+    base: 'a'
+    label, shift, capslock: 'A'
+    alt: '*'
+    shift+alt, capslock+alt: none
+}
+
+key S {
+    base: 's'
+    label, shift, capslock: 'S'
+    alt: '4'
+    shift+alt, capslock+alt: none
+}
+
+key D {
+    base: 'd'
+    label, shift, capslock: 'D'
+    alt: '5'
+    shift+alt, capslock+alt: none
+}
+
+key F {
+    base: 'f'
+    label, shift, capslock: 'F'
+    alt: '6'
+    shift+alt, capslock+alt: none
+}
+
+key G {
+    base: 'g'
+    label, shift, capslock: 'G'
+    alt: '/'
+    shift+alt, capslock+alt: none
+}
+
+key H {
+    base: 'h'
+    label, shift, capslock: 'H'
+    alt: ':'
+    shift+alt, capslock+alt: none
+}
+
+key J {
+    base: 'j'
+    label, shift, capslock: 'J'
+    alt: '#'
+    shift+alt, capslock+alt: none
+}
+
+key K {
+    base: 'k'
+    label, shift, capslock: 'K'
+    alt: '\''
+    shift+alt, capslock+alt: none
+}
+
+key L {
+    base: 'l'
+    label, shift, capslock: 'L'
+    alt: '"'
+    shift+alt, capslock+alt: none
+}
+
+key Z {
+    base: 'z'
+    label, shift, capslock: 'Z'
+    alt: '7'
+    shift+alt, capslock+alt: none
+}
+
+key X {
+    base: 'x'
+    label, shift, capslock: 'X'
+    alt: '8'
+    shift+alt, capslock+alt: none
+}
+
+key C {
+    base: 'c'
+    label, shift, capslock: 'C'
+    alt: '9'
+    shift+alt, capslock+alt: none
+}
+
+key V {
+    base: 'v'
+    label, shift, capslock: 'V'
+    alt: '?'
+    shift+alt, capslock+alt: none
+}
+
+key B {
+    base: 'b'
+    label, shift, capslock: 'B'
+    alt: '!'
+    shift+alt, capslock+alt: none
+}
+
+key N {
+    base: 'n'
+    label, shift, capslock: 'N'
+    alt: ','
+    shift+alt, capslock+alt: none
+}
+
+key M {
+    base: 'm'
+    label, shift, capslock: 'M'
+    alt: '.'
+    shift+alt, capslock+alt: none
+}

@@ -1,0 +1,34 @@
+# Open vibrator service instead of the vendor's, from the next restart:
+#   setprop persist.t2e.vibrator 1
+# Both register the same names, so only one is started. Whenever this one ends or
+# cannot start, the vendor's takes over until the next restart.
+service t2e-vibrator /system_ext/bin/t2e-vibrator
+    user system
+    group system
+    disabled
+    oneshot
+
+# Before "on boot" starts the class "hal". Settings are loaded on post-fs-data.
+on early-boot && property:persist.t2e.vibrator=1
+    stop vendor.vibrator-default
+
+# After init.rc has given the nodes to system in its own "on boot".
+on boot && property:persist.t2e.vibrator=1
+    start t2e-vibrator
+    trigger t2e-vibrator-check
+
+# init sets no state for a service it cannot start (missing file, wrong label).
+on t2e-vibrator-check && property:init.svc.t2e-vibrator=""
+    start vendor.vibrator-default
+
+on property:init.svc.t2e-vibrator=stopped
+    start vendor.vibrator-default
+
+# A restarted servicemanager has lost the names. init restarts only its classes for
+# that, and system_server would wait for the vibrator for ever.
+on property:servicemanager.ready=false && property:init.svc.t2e-vibrator=running
+    stop t2e-vibrator
+
+# Back at once.
+on property:persist.t2e.vibrator=0 && property:init.svc.t2e-vibrator=running
+    stop t2e-vibrator

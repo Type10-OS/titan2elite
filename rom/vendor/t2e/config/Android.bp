@@ -1,0 +1,13 @@
+// Installing this list removes the named modules from the image: `overrides`
+// works for etc modules the same way as for apps (base_rules.mk, main.mk).
+prebuilt_etc {
+    name: "t2e-removed-packages",
+    src: "removed-packages",
+    sub_dir: "t2e",
+    product_specific: true,
+    overrides: [
+        "Updater",
+        // A command-line tool that is not open source.
+        "unrar",
+    ],
+}

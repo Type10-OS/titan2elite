@@ -1,0 +1,2 @@
+# Tells init about double tap to wake.
+set_prop(system_server, t2e_state_prop)

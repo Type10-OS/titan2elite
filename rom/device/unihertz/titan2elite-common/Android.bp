@@ -1,0 +1,9 @@
+soong_namespace {
+}
+
+prebuilt_etc {
+    name: "titan2elite-charger.rc",
+    src: "titan2elite-charger.rc",
+    sub_dir: "init",
+    system_ext_specific: true,
+}

@@ -1,0 +1,10 @@
+// What belongs to this phone only: its key layout, and Tall screen.
+android_app {
+    name: "T2eKeyboard",
+    srcs: ["src/**/*.java"],
+    resource_dirs: ["res"],
+    platform_apis: true,
+    // Selects the SELinux domain, see sepolicy/private/seapp_contexts.
+    certificate: "platform",
+    system_ext_specific: true,
+}

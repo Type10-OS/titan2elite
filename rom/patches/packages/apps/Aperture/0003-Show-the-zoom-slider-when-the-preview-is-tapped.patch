@@ -1,0 +1,67 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Type10 OS <noreply@type10.org>
+Date: Thu, 1 Jan 2026 12:00:00 +0000
+Subject: [PATCH] Show the zoom slider when the preview is tapped
+
+The zoom slider appears for two seconds after the zoom changes. Once it is
+gone, only another zoom change brings it back, so it cannot be used to start
+zooming.
+
+Show it together with the exposure slider when the preview is tapped, if the
+camera has a zoom range.
+
+Restart the timeout on every touch event of the slider as well. Dragging past
+an end does not change the zoom state, so the slider disappeared under the
+finger.
+---
+diff --git a/app/src/main/java/org/lineageos/aperture/CameraActivity.kt b/app/src/main/java/org/lineageos/aperture/CameraActivity.kt
+index 6b40711..53812e4 100644
+--- a/app/src/main/java/org/lineageos/aperture/CameraActivity.kt
++++ b/app/src/main/java/org/lineageos/aperture/CameraActivity.kt
+@@ -474,6 +474,10 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+             handler.removeMessages(MSG_HIDE_EXPOSURE_SLIDER)
+             handler.sendMessageDelayed(handler.obtainMessage(MSG_HIDE_EXPOSURE_SLIDER), 2000)
+ 
++            viewModel.zoomState.value?.takeIf { it.minZoomRatio != it.maxZoomRatio }?.let {
++                showZoomSlider()
++            }
++
+             secondaryTopBarLayout.slideDown()
+         }
+ 
+@@ -502,6 +506,9 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+ 
+         zoomLevel.onProgressChangedByUser = {
+             viewModel.cameraController.setLinearZoom(it)
++
++            // The zoom state doesn't change while dragging past the end of the slider
++            showZoomSlider()
+         }
+         zoomLevel.textFormatter = {
+             "%.1fx".format(viewModel.zoomState.value?.zoomRatio)
+@@ -1113,10 +1120,7 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+             viewModel.zoomState.collectLatest { zoomState ->
+                 zoomState?.takeIf { it.minZoomRatio != it.maxZoomRatio }?.let {
+                     zoomLevel.progress = it.linearZoom
+-                    zoomLevel.isVisible = true
+-
+-                    handler.removeMessages(MSG_HIDE_ZOOM_SLIDER)
+-                    handler.sendMessageDelayed(handler.obtainMessage(MSG_HIDE_ZOOM_SLIDER), 2000)
++                    showZoomSlider()
+ 
+                     lensSelectorLayout.onZoomRatioChanged(it.zoomRatio)
+                 }
+@@ -1441,6 +1445,13 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+         }
+     }
+ 
++    private fun showZoomSlider() {
++        zoomLevel.isVisible = true
++
++        handler.removeMessages(MSG_HIDE_ZOOM_SLIDER)
++        handler.sendMessageDelayed(handler.obtainMessage(MSG_HIDE_ZOOM_SLIDER), 2000)
++    }
++
+     private fun startShutterAnimation(shutterAnimation: ShutterAnimation) {
+         // Get appropriate drawable
+         val drawable = ContextCompat.getDrawable(

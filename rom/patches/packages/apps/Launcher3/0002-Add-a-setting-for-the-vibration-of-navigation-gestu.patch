@@ -1,0 +1,261 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Type10 OS <noreply@type10.org>
+Date: Thu, 1 Jan 2026 12:00:00 +0000
+Subject: [PATCH] Add a setting for the vibration of navigation gestures
+
+Read Settings.Secure.NAVIGATION_GESTURE_VIBRATION_ENABLED, on when unset. When
+it is off, these swipes are silent: up to recent apps, sideways to another app
+or through recent apps, and up to all apps on the home screen. Long presses,
+dismissing an app and opening all apps by other means still vibrate.
+---
+diff --git a/quickstep/src/com/android/launcher3/uioverrides/QuickstepLauncher.java b/quickstep/src/com/android/launcher3/uioverrides/QuickstepLauncher.java
+index ea1949b..dd1fdd7 100644
+--- a/quickstep/src/com/android/launcher3/uioverrides/QuickstepLauncher.java
++++ b/quickstep/src/com/android/launcher3/uioverrides/QuickstepLauncher.java
+@@ -191,6 +191,7 @@ import com.android.launcher3.util.SplitConfigurationOptions.SplitSelectSource;
+ import com.android.launcher3.util.StableViewInfo;
+ import com.android.launcher3.util.StartActivityParams;
+ import com.android.launcher3.util.TouchController;
++import com.android.launcher3.util.VibratorWrapper;
+ import com.android.launcher3.util.WindowBlurState;
+ import com.android.launcher3.views.FloatingIconView;
+ import com.android.quickstep.BaseContainerInterface;
+@@ -691,7 +692,9 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
+             }
+             case HINT_STATE_TWO_BUTTON_ORDINAL: {
+                 getStateManager().goToState(OVERVIEW);
+-                getDragLayer().performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
++                if (VibratorWrapper.INSTANCE.get(this).isNavigationGestureVibrationEnabled()) {
++                    getDragLayer().performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
++                }
+                 break;
+             }
+             case OVERVIEW_STATE_ORDINAL: {
+diff --git a/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/NoButtonNavbarToOverviewTouchController.java b/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/NoButtonNavbarToOverviewTouchController.java
+index c5ef7f6..22e0cdb 100644
+--- a/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/NoButtonNavbarToOverviewTouchController.java
++++ b/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/NoButtonNavbarToOverviewTouchController.java
+@@ -246,7 +246,9 @@ public class NoButtonNavbarToOverviewTouchController extends PortraitStatesTouch
+         mCurrentAnimation.getTarget().removeListener(mClearStateOnCancelListener);
+         mCurrentAnimation.dispatchOnCancel();
+         mStartedOverview = true;
+-        VibratorWrapper.INSTANCE.get(mLauncher).vibrate(OVERVIEW_HAPTIC);
++        if (mVibratorWrapper.isNavigationGestureVibrationEnabled()) {
++            mVibratorWrapper.vibrate(OVERVIEW_HAPTIC);
++        }
+     }
+ 
+     private void maybeSwipeInteractionToOverviewComplete() {
+diff --git a/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/NoButtonQuickSwitchTouchController.java b/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/NoButtonQuickSwitchTouchController.java
+index 39e1e77..b50b10b 100644
+--- a/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/NoButtonQuickSwitchTouchController.java
++++ b/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/NoButtonQuickSwitchTouchController.java
+@@ -215,7 +215,10 @@ public class NoButtonQuickSwitchTouchController implements TouchController,
+     }
+ 
+     private void onMotionPauseDetected() {
+-        VibratorWrapper.INSTANCE.get(mLauncher).vibrate(OVERVIEW_HAPTIC);
++        VibratorWrapper vibratorWrapper = VibratorWrapper.INSTANCE.get(mLauncher);
++        if (vibratorWrapper.isNavigationGestureVibrationEnabled()) {
++            vibratorWrapper.vibrate(OVERVIEW_HAPTIC);
++        }
+     }
+ 
+     private void setupAnimators() {
+@@ -456,10 +459,13 @@ public class NoButtonQuickSwitchTouchController implements TouchController,
+         if (targetState == QUICK_SWITCH_FROM_HOME) {
+             // Navigating to quick switch, add scroll feedback since the first time is not
+             // considered a scroll by the RecentsView.
+-            VibratorWrapper.INSTANCE.get(mLauncher).vibrate(
+-                    RecentsView.SCROLL_VIBRATION_PRIMITIVE,
+-                    RecentsView.SCROLL_VIBRATION_PRIMITIVE_SCALE,
+-                    RecentsView.SCROLL_VIBRATION_FALLBACK);
++            VibratorWrapper vibratorWrapper = VibratorWrapper.INSTANCE.get(mLauncher);
++            if (vibratorWrapper.isNavigationGestureVibrationEnabled()) {
++                vibratorWrapper.vibrate(
++                        RecentsView.SCROLL_VIBRATION_PRIMITIVE,
++                        RecentsView.SCROLL_VIBRATION_PRIMITIVE_SCALE,
++                        RecentsView.SCROLL_VIBRATION_FALLBACK);
++            }
+         } else {
+             InteractionJankMonitorWrapper.cancel(Cuj.CUJ_LAUNCHER_QUICK_SWITCH);
+         }
+diff --git a/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java b/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java
+index afa87a5..cc82572 100644
+--- a/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java
++++ b/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java
+@@ -2694,6 +2694,9 @@ public abstract class AbsSwipeUpHandler<
+     }
+ 
+     protected void performHapticFeedback() {
++        if (!VibratorWrapper.INSTANCE.get(mContext).isNavigationGestureVibrationEnabled()) {
++            return;
++        }
+         if (msdlFeedback()) {
+             mMSDLPlayerWrapper.playToken(MSDLToken.SWIPE_THRESHOLD_INDICATOR);
+         } else {
+diff --git a/quickstep/src/com/android/quickstep/views/RecentsView.java b/quickstep/src/com/android/quickstep/views/RecentsView.java
+index 4ca0a11..70c01bb 100644
+--- a/quickstep/src/com/android/quickstep/views/RecentsView.java
++++ b/quickstep/src/com/android/quickstep/views/RecentsView.java
+@@ -1739,7 +1739,8 @@ public abstract class RecentsView<
+ 
+     private void vibrateForScroll() {
+         long now = SystemClock.uptimeMillis();
+-        if (now - mScrollLastHapticTimestamp > mScrollHapticMinGapMillis) {
++        if (mVibratorWrapper.isNavigationGestureVibrationEnabled()
++                && now - mScrollLastHapticTimestamp > mScrollHapticMinGapMillis) {
+             mScrollLastHapticTimestamp = now;
+             mVibratorWrapper.vibrate(SCROLL_VIBRATION_PRIMITIVE,
+                     SCROLL_VIBRATION_PRIMITIVE_SCALE, SCROLL_VIBRATION_FALLBACK);
+diff --git a/src/com/android/launcher3/allapps/AllAppsTransitionController.java b/src/com/android/launcher3/allapps/AllAppsTransitionController.java
+index c55e48a..e66020b 100644
+--- a/src/com/android/launcher3/allapps/AllAppsTransitionController.java
++++ b/src/com/android/launcher3/allapps/AllAppsTransitionController.java
+@@ -62,6 +62,7 @@ import com.android.launcher3.util.MultiPropertyFactory.MultiProperty;
+ import com.android.launcher3.util.MultiValueAlpha;
+ import com.android.launcher3.util.ScrollableLayoutManager;
+ import com.android.launcher3.util.Themes;
++import com.android.launcher3.util.VibratorWrapper;
+ import com.android.launcher3.views.ScrimView;
+ 
+ import com.google.android.msdl.data.model.MSDLToken;
+@@ -328,7 +329,9 @@ public class AllAppsTransitionController
+ 
+         setAlphas(toState, config, builder);
+         // This controls both haptics for tapping on QSB and going to all apps.
+-        if (ALL_APPS.equals(toState) && mLauncher.isInState(NORMAL)) {
++        if (ALL_APPS.equals(toState) && mLauncher.isInState(NORMAL)
++                && (!config.isUserControlled() || VibratorWrapper.INSTANCE.get(mLauncher)
++                        .isNavigationGestureVibrationEnabled())) {
+             if (Flags.msdlFeedback()) {
+                 if (config.isUserControlled()) {
+                     mMSDLPlayerWrapper.playToken(MSDLToken.SWIPE_THRESHOLD_INDICATOR);
+diff --git a/src/com/android/launcher3/dagger/SettingsModule.kt b/src/com/android/launcher3/dagger/SettingsModule.kt
+index 47b34b4..3a8a9f3 100644
+--- a/src/com/android/launcher3/dagger/SettingsModule.kt
++++ b/src/com/android/launcher3/dagger/SettingsModule.kt
+@@ -19,6 +19,7 @@ package com.android.launcher3.dagger
+ import android.net.Uri
+ import com.android.launcher3.taskbar.TaskbarManagerImpl.ENABLE_TASKBAR_URI
+ import com.android.launcher3.taskbar.TaskbarManagerImpl.NAVIGATION_BAR_HINT_URI
++import com.android.launcher3.util.SettingsCache.NAVIGATION_GESTURE_VIBRATION_URI
+ import com.android.launcher3.util.SettingsCache.NOTIFICATION_BADGING_URI
+ import com.android.launcher3.util.SettingsCache.TOUCHPAD_NATURAL_SCROLLING
+ import dagger.Module
+@@ -38,6 +39,11 @@ object SettingsModule {
+     @Named("SETTINGS_ENABLED_BY_DEFAULT")
+     fun provideNavigationBarHintDefaults(): Uri = NAVIGATION_BAR_HINT_URI
+ 
++    @Provides
++    @IntoSet
++    @Named("SETTINGS_ENABLED_BY_DEFAULT")
++    fun provideNavigationGestureVibrationDefaults(): Uri = NAVIGATION_GESTURE_VIBRATION_URI
++
+     @Provides
+     @IntoSet
+     @Named("SETTINGS_ENABLED_BY_DEFAULT")
+diff --git a/src/com/android/launcher3/util/SettingsCache.java b/src/com/android/launcher3/util/SettingsCache.java
+index 5444582..7bb4f75 100644
+--- a/src/com/android/launcher3/util/SettingsCache.java
++++ b/src/com/android/launcher3/util/SettingsCache.java
+@@ -68,6 +68,9 @@ public class SettingsCache extends ContentObserver {
+     /** Hidden field Settings.Secure.NOTIFICATION_BADGING */
+     public static final Uri NOTIFICATION_BADGING_URI =
+             Settings.Secure.getUriFor("notification_badging");
++    /** Hidden field Settings.Secure.NAVIGATION_GESTURE_VIBRATION_ENABLED */
++    public static final Uri NAVIGATION_GESTURE_VIBRATION_URI =
++            Settings.Secure.getUriFor("navigation_gesture_vibration_enabled");
+     /** Hidden field Settings.Secure.ONE_HANDED_MODE_ENABLED */
+     public static final String ONE_HANDED_ENABLED = "one_handed_mode_enabled";
+     /** Hidden field Settings.Secure.SWIPE_BOTTOM_TO_NOTIFICATION_ENABLED */
+diff --git a/src/com/android/launcher3/util/VibratorWrapper.java b/src/com/android/launcher3/util/VibratorWrapper.java
+index 34e9c51..76b9cf7 100644
+--- a/src/com/android/launcher3/util/VibratorWrapper.java
++++ b/src/com/android/launcher3/util/VibratorWrapper.java
+@@ -22,6 +22,7 @@ import static android.provider.Settings.System.HAPTIC_FEEDBACK_ENABLED;
+ import static com.android.launcher3.util.Executors.IMMEDIATE_EXECUTOR;
+ import static com.android.launcher3.util.Executors.MAIN_EXECUTOR;
+ import static com.android.launcher3.util.Executors.UI_HELPER_EXECUTOR;
++import static com.android.launcher3.util.SettingsCache.NAVIGATION_GESTURE_VIBRATION_URI;
+ 
+ import android.annotation.SuppressLint;
+ import android.content.Context;
+@@ -69,6 +70,7 @@ public class VibratorWrapper {
+     private final boolean mHasVibrator;
+ 
+     private boolean mIsHapticFeedbackEnabled;
++    private boolean mIsNavigationGestureVibrationEnabled;
+ 
+     @Inject
+     public VibratorWrapper(@ApplicationContext Context context, SettingsCache settingsCache,
+@@ -82,6 +84,12 @@ public class VibratorWrapper {
+                         mIsHapticFeedbackEnabled = isEnabled;
+                         return null;
+                     }));
++            tracker.addCloseable(
++                    settingsCache.getListenableRef(NAVIGATION_GESTURE_VIBRATION_URI).forEach(
++                            IMMEDIATE_EXECUTOR, (isEnabled) -> {
++                                mIsNavigationGestureVibrationEnabled = isEnabled;
++                                return null;
++                            }));
+         } else {
+             mIsHapticFeedbackEnabled = false;
+         }
+@@ -95,6 +103,11 @@ public class VibratorWrapper {
+         UI_HELPER_EXECUTOR.execute(mVibrator::cancel);
+     }
+ 
++    /** Whether swipes to the home screen, recent apps, another app or all apps may vibrate. */
++    public boolean isNavigationGestureVibrationEnabled() {
++        return mIsNavigationGestureVibrationEnabled;
++    }
++
+     /** Vibrates with the given effect if haptic feedback is available and enabled. */
+     public void vibrate(VibrationEffect vibrationEffect) {
+         if (mHasVibrator && mIsHapticFeedbackEnabled) {
+diff --git a/tests/multivalentTests/src/com/android/launcher3/util/VibratorWrapperTest.kt b/tests/multivalentTests/src/com/android/launcher3/util/VibratorWrapperTest.kt
+index 7df4b44..5a38d3d 100644
+--- a/tests/multivalentTests/src/com/android/launcher3/util/VibratorWrapperTest.kt
++++ b/tests/multivalentTests/src/com/android/launcher3/util/VibratorWrapperTest.kt
+@@ -22,6 +22,7 @@ import android.os.VibrationEffect.Composition.PRIMITIVE_LOW_TICK
+ import android.os.VibrationEffect.Composition.PRIMITIVE_TICK
+ import android.os.Vibrator
+ import androidx.test.filters.SmallTest
++import com.android.launcher3.util.SettingsCache.NAVIGATION_GESTURE_VIBRATION_URI
+ import com.android.launcher3.util.VibratorWrapper.HAPTIC_FEEDBACK_URI
+ import com.android.launcher3.util.VibratorWrapper.OVERVIEW_HAPTIC
+ import com.android.launcher3.util.VibratorWrapper.VIBRATION_ATTRS
+@@ -50,6 +51,7 @@ class VibratorWrapperTest {
+     @Captor private lateinit var vibrationEffectCaptor: ArgumentCaptor<VibrationEffect>
+     @Mock private lateinit var tracker: DaggerSingletonTracker
+     private val listenableRef = MutableListenableRef(true)
++    private val navigationGestureRef = MutableListenableRef(true)
+     private lateinit var underTest: VibratorWrapper
+ 
+     @get:Rule val mockitoRule = MockitoJUnit.rule()
+@@ -63,6 +65,8 @@ class VibratorWrapperTest {
+         `when`(vibrator.areAllPrimitivesSupported(PRIMITIVE_LOW_TICK)).thenReturn(true)
+         `when`(vibrator.getPrimitiveDurations(PRIMITIVE_LOW_TICK)).thenReturn(intArrayOf(10))
+         `when`(settingsCache.getListenableRef(HAPTIC_FEEDBACK_URI)).thenReturn(listenableRef)
++        `when`(settingsCache.getListenableRef(NAVIGATION_GESTURE_VIBRATION_URI))
++            .thenReturn(navigationGestureRef)
+ 
+         underTest = VibratorWrapper(context, settingsCache, tracker)
+     }
+@@ -125,6 +129,15 @@ class VibratorWrapperTest {
+             .vibrate(any(VibrationEffect::class.java), any(AudioAttributes::class.java))
+     }
+ 
++    @Test
++    fun navigation_gesture_vibration_follows_setting() {
++        assertThat(underTest.isNavigationGestureVibrationEnabled).isTrue()
++
++        navigationGestureRef.dispatchValue(false)
++
++        assertThat(underTest.isNavigationGestureVibrationEnabled).isFalse()
++    }
++
+     @Test
+     fun cancel_vibrate() {
+         underTest.cancelVibrate()

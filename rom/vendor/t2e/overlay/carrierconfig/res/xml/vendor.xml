@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android reads this file last, for every operator. -->
+<carrier_config_list>
+    <!-- For these operators Android ends all calls before it dials an emergency call
+         (allow_hold_call_during_emergency_bool), which is not possible while calls are being merged.
+         OpenMediatekIms refuses to merge there. -->
+    <carrier_config cid="850" name="NTT DOCOMO">
+        <boolean name="support_ims_conference_call_bool" value="false" />
+    </carrier_config>
+    <carrier_config cid="1187" name="AT&amp;T">
+        <boolean name="support_ims_conference_call_bool" value="false" />
+    </carrier_config>
+    <carrier_config cid="1779" name="Cricket Wireless">
+        <boolean name="support_ims_conference_call_bool" value="false" />
+    </carrier_config>
+    <carrier_config cid="1964" name="Aio">
+        <boolean name="support_ims_conference_call_bool" value="false" />
+    </carrier_config>
+    <carrier_config cid="2119" name="FirstNet">
+        <boolean name="support_ims_conference_call_bool" value="false" />
+    </carrier_config>
+    <carrier_config cid="2652" name="OXIO">
+        <boolean name="support_ims_conference_call_bool" value="false" />
+    </carrier_config>
+</carrier_config_list>

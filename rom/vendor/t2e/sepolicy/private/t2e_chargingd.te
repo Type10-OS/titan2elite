@@ -1,0 +1,16 @@
+# Charging control (vendor/t2e/charging).
+type t2e_chargingd, domain, coredomain;
+type t2e_chargingd_exec, exec_type, file_type, system_file_type;
+
+init_daemon_domain(t2e_chargingd)
+
+# LineageOS names the service in device/lineage/sepolicy/common/dynamic.
+hal_server_domain(t2e_chargingd, hal_lineage_health)
+binder_use(t2e_chargingd)
+
+# The charging switch. The stock vendor policy has no label for it.
+type t2e_charging_proc, fs_type, proc_type;
+allow t2e_chargingd t2e_charging_proc:file rw_file_perms;
+
+# chown in t2e-chargingd.rc.
+allow init t2e_charging_proc:file { getattr setattr };

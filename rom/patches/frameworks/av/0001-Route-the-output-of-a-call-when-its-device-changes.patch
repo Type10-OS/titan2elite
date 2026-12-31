@@ -1,0 +1,45 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Type10 OS <noreply@type10.org>
+Date: Thu, 1 Jan 2026 12:00:00 +0000
+Subject: [PATCH] Route the output of a call when its device changes
+
+With optimize_call_routing, a device change during a call only updates the
+patch from the modem to the device. Before, the call was disconnected and
+connected again, and startSource() also routed the output it belongs to. Every
+other caller skips that output during a call, so now it keeps the device on
+which the call started.
+
+MediaTek's audio HAL takes the device for the voice volume from this output
+and drops the volume if the call is on another one. After a call moves from
+the earpiece to the speaker, the volume keys have no effect.
+
+Route the output when the downlink of a call moves. As in startSource(), mute
+only if something else plays on it.
+---
+ .../audiopolicy/managerdefault/AudioPolicyManager.cpp | 11 ++++++++++-
+ 1 file changed, 10 insertions(+), 1 deletion(-)
+
+diff --git a/services/audiopolicy/managerdefault/AudioPolicyManager.cpp b/services/audiopolicy/managerdefault/AudioPolicyManager.cpp
+index 0935919..7d21947 100644
+--- a/services/audiopolicy/managerdefault/AudioPolicyManager.cpp
++++ b/services/audiopolicy/managerdefault/AudioPolicyManager.cpp
+@@ -1097,9 +1097,18 @@ void AudioPolicyManager::rerouteTelephonyAudioSource(const sp<SourceClientDescri
+     swOutput->addClient(source);
+     source->connect(handle, sinkDevice);
+     swOutput->start();
++    const bool requiresMuteCheck = swOutput->isActive();
+     swOutput->setClientActive(source, true);
+ 
+-    applyStreamVolumes(swOutput, {sinkDevice->type()}, delayMs);
++    if (source->isCallRx()) {
++        // Route the output as startSource() does for a new connection: during a call no other
++        // caller does, and an audio HAL can take the device for the voice volume from it.
++        // This also applies the volumes.
++        setOutputDevices(__func__, swOutput, DeviceVector(sinkDevice), true /*force*/, delayMs,
++                         nullptr /*patchHandle*/, requiresMuteCheck);
++    } else {
++        applyStreamVolumes(swOutput, {sinkDevice->type()}, delayMs);
++    }
+     ALOGV("%s portd ID %d between source %s and sink %s delayMs %u", __func__, source->portId(),
+         srcDevice->toString().c_str(), sinkDevice->toString().c_str(), delayMs);
+ }

@@ -1,0 +1,14 @@
+*.img
+*.img.part
+*.zip
+scripts/bringup/cache/
+__pycache__/
+*.apk
+*.avbpubkey
+*.jks
+*.keystore
+*.p12
+*.pem
+*.pk8
+keys.mk
+/rom/vendor/t2e/NOTICE.xml.gz
